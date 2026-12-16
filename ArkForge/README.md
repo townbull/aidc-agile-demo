@@ -8,11 +8,11 @@
 
 ## 在线演示与下载
 
-- **在线演示**：https://townbull.github.io/aidc-agile/ArkForge/ （电脑和手机的浏览器都能打开，不用安装）
-- **下载安装包**：https://townbull.github.io/aidc-agile/ArkForge/ARKFORGE-demo.zip （Mac 和 Windows 通用，下载后完整解压）
-- **全部演示**：https://townbull.github.io/aidc-agile/
+- **在线演示**：https://townbull.github.io/aidc-agile-demo/ArkForge/ （电脑和手机的浏览器都能打开，不用安装）
+- **下载安装包**：https://townbull.github.io/aidc-agile-demo/ArkForge/ARKFORGE-demo.zip （Mac 和 Windows 通用，下载后完整解压）
+- **全部演示**：https://townbull.github.io/aidc-agile-demo/
 
-也可以在仓库首页点绿色的 **Code** 按钮 → **Download ZIP**，下载后完整解压，再打开里面的 `demo/ArkForge` 文件夹。
+也可以在仓库首页点绿色的 **Code** 按钮 → **Download ZIP**，下载后完整解压，再打开里面的 `ArkForge` 文件夹。
 
 在线演示和下载包由 `.github/workflows/pages.yml` 自动发布：本文件夹的改动推送到 main 后，一两分钟内自动更新。
 
