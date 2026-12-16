@@ -5,6 +5,7 @@ import { StoreProvider } from './model/store'
 import HomePage from './screens/HomePage'
 import ProjectsPage from './screens/ProjectsPage'
 import ProjectPage from './screens/ProjectPage'
+import GraphPage from './screens/GraphPage'
 
 function App() {
   return (
@@ -12,6 +13,7 @@ function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/projects" element={<ProjectsPage />} />
       <Route path="/p/:id" element={<ProjectPage />} />
+      <Route path="/kg" element={<GraphPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

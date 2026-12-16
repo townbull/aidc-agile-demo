@@ -96,7 +96,7 @@ export function Wordmark({ sub = true }: { sub?: boolean }) {
   return (
     <span className="flex items-center gap-2.5 text-ink">
       <Glyph />
-      <span className="font-mono text-[13px] font-medium tracking-[0.1em] sm:text-sm sm:tracking-[0.18em]">SMARTCONTROL</span>
+      <span className="hidden font-mono text-[13px] font-medium tracking-[0.1em] min-[400px]:inline sm:text-sm sm:tracking-[0.18em]">SMARTCONTROL</span>
       {sub && <span className="hidden border-l border-line pl-2.5 text-xs text-ink-3 sm:inline">楼宇智控</span>}
     </span>
   )

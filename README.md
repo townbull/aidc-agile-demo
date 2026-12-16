@@ -7,7 +7,7 @@
 | 演示 | 产品线 | 在线演示 | 安装包（Mac / Windows 通用） |
 |---|---|---|---|
 | [ArkForge](ArkForge/) | 装配式算力方舱 · 项目敏捷平台 | [打开](https://townbull.github.io/aidc-agile-demo/ArkForge/) | [ARKFORGE-demo.zip](https://townbull.github.io/aidc-agile-demo/ArkForge/ARKFORGE-demo.zip) |
-| [SmartControl](SmartControl/) | 高效机房群控 · 项目敏捷平台 | [打开](https://townbull.github.io/aidc-agile-demo/SmartControl/) | [SMARTCONTROL-demo.zip](https://townbull.github.io/aidc-agile-demo/SmartControl/SMARTCONTROL-demo.zip) |
+| [SmartControl](SmartControl/) | 高效机房群控 · 项目敏捷平台（含产品知识图谱） | [打开](https://townbull.github.io/aidc-agile-demo/SmartControl/) | [SMARTCONTROL-demo.zip](https://townbull.github.io/aidc-agile-demo/SmartControl/SMARTCONTROL-demo.zip) |
 
 页面里的数据都是示例，客户和项目都是虚构的，刷新页面会回到初始状态。每个演示的演示路线和业务依据，见它文件夹里的 `README.md`。
 
