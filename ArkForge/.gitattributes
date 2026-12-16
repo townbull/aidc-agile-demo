@@ -1,0 +1,10 @@
+# Windows 脚本和说明保持原样（CRLF 换行、BOM），下载到任何电脑都能直接运行
+*.bat -text
+*.ps1 -text
+*.txt -text
+# Mac 脚本始终用 LF 换行，否则在 Mac 上无法运行
+*.sh text eol=lf
+*.command text eol=lf
+# 下载的压缩包里不放这两个 git 设置文件
+/.gitattributes export-ignore
+/.gitignore export-ignore

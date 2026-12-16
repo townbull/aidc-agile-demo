@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+/* SMARTCONTROL 设计令牌（与 ARKFORGE 一致）：石墨黑底、发丝线分层、一种冷光青强调色。琥珀色只用于「需要人处理」。只有深色一套。 */
+@theme {
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "PingFang SC", "Noto Sans CJK SC", monospace;
+
+  --color-void: oklch(0.145 0.006 240);
+  --color-panel: oklch(0.172 0.007 240);
+  --color-raised: oklch(0.2 0.008 240);
+  --color-hover: oklch(0.232 0.009 240);
+  --color-sunken: oklch(0.125 0.005 240);
+  --color-line: oklch(0.27 0.008 240);
+  --color-line-strong: oklch(0.36 0.01 240);
+  --color-ink: oklch(0.965 0.003 240);
+  --color-ink-2: oklch(0.8 0.008 240);
+  --color-ink-3: oklch(0.64 0.01 240);
+  --color-accent: oklch(0.86 0.12 195);
+  --color-accent-strong: oklch(0.91 0.12 195);
+  --color-on-accent: oklch(0.19 0.03 205);
+  --color-ok: oklch(0.79 0.14 155);
+  --color-warn: oklch(0.84 0.13 80);
+  --color-danger: oklch(0.71 0.17 25);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  --shadow-pop: 0 0 0 1px oklch(1 0 0 / 0.06), 0 24px 48px -16px oklch(0 0 0 / 0.75);
+  --shadow-edge: inset 0 1px 0 0 oklch(1 0 0 / 0.045);
+}
+
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 oklch(0.86 0.12 195 / 0.55); }
+  70% { box-shadow: 0 0 0 6px oklch(0.86 0.12 195 / 0); }
+  100% { box-shadow: 0 0 0 0 oklch(0.86 0.12 195 / 0); }
+}
+@keyframes pulse-warn {
+  0% { box-shadow: 0 0 0 0 oklch(0.84 0.13 80 / 0.55); }
+  70% { box-shadow: 0 0 0 6px oklch(0.84 0.13 80 / 0); }
+  100% { box-shadow: 0 0 0 0 oklch(0.84 0.13 80 / 0); }
+}
+@keyframes flash {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.84 0.13 80 / 0); }
+  30% { box-shadow: 0 0 0 4px oklch(0.84 0.13 80 / 0.4); }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-void);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color-scheme: dark;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: oklch(0.86 0.12 195 / 0.3); }
+  textarea, input { font: inherit; color: inherit; }
+}
+
+.num { font-variant-numeric: tabular-nums; }
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+.grid-bg {
+  background-image:
+    linear-gradient(to right, oklch(1 0 0 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(1 0 0 / 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.skeleton {
+  background: linear-gradient(90deg, oklch(1 0 0 / 0.04) 0%, oklch(1 0 0 / 0.1) 50%, oklch(1 0 0 / 0.04) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: 4px;
+}
+.hatch { background-image: repeating-linear-gradient(135deg, oklch(1 0 0 / 0.1) 0 1px, transparent 1px 6px); }
+.live-dot { animation: pulse-dot 1.6s ease-out infinite; }
+.live-warn { animation: pulse-warn 1.8s ease-out infinite; }
+.rise { animation: rise 220ms ease-out both; }
+.slide-in { animation: slide-in 220ms ease-out both; }
+.flash { animation: flash 1.4s ease-out 1; }
+.spin { animation: spin 0.9s linear infinite; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
