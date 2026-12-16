@@ -108,9 +108,9 @@ export function TopNav() {
           <NavLink to="/projects" className={item}>
             项目管理
           </NavLink>
-          <NavLink to="/kg" className={item}>
-            <span className="sm:hidden">知识图谱</span>
-            <span className="hidden sm:inline">产品知识图谱</span>
+          <NavLink to="/ontology" className={item}>
+            <span className="sm:hidden">产品本体</span>
+            <span className="hidden sm:inline">产品认知本体</span>
           </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-1.5">

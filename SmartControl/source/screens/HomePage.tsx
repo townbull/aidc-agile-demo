@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { EDGES as KG_EDGES, NODES as KG_NODES } from '../model/kg'
+import { ACTIONS as ONTO_ACTIONS, COUNTS as ONTO_COUNTS, SUBTYPES as ONTO_SUBTYPES, TOP_TYPES as ONTO_TYPES } from '../model/ontology'
 import { ArrowRight, ArrowUpRight, Paperclip, TriangleAlert } from 'lucide-react'
 import { LIVE, NODE, NODES, SEED_DONE, STAGE_NAME, sampleFiles, type FileRef, type StageKey } from '../model/data'
 import { GATE_ASK, GATE_TITLE, GATE_VERB, newMeta, numsOf, pendingMine, useStore } from '../model/store'
@@ -255,14 +255,14 @@ export default function HomePage() {
             </div>
             <p className="mt-4 text-xs leading-relaxed text-ink-3">AI 生成的每一条都标注出处；只有标「人工」的两个节点需要你确认，其余节点自动流转，超时会提醒。</p>
 
-            <Link to="/kg" className="group mt-8 block rounded-xl border border-line bg-panel p-4 shadow-edge transition-colors hover:border-accent/40 sm:p-5">
+            <Link to="/ontology" className="group mt-8 block rounded-xl border border-line bg-panel p-4 shadow-edge transition-colors hover:border-accent/40 sm:p-5">
               <div className="flex items-center justify-between">
-                <Label>产品知识图谱</Label>
+                <Label>产品认知本体</Label>
                 <ArrowUpRight className="size-4 text-ink-3 transition-colors group-hover:text-accent" />
               </div>
-              <p className="mt-2 text-sm text-ink">选型规则、柜体标准清单、零部件、平台功能和使用说明连成一张图</p>
+              <p className="mt-2 text-sm text-ink">按对象、属性、链接、动作组织智控产品：产品线、柜体、清单模板、HICS 产品、选型规则和报价区间</p>
               <p className="num mt-1 text-xs text-ink-3">
-                {KG_NODES.length} 个节点 · {KG_EDGES.length} 条关系 · 拖动、展开、查看出处
+                {ONTO_TYPES.length} 个对象类型（{ONTO_SUBTYPES.length} 个产品子类型）· {ONTO_ACTIONS.length} 个动作 · {ONTO_COUNTS.objects} 个对象 · 双击展开或收起
               </p>
             </Link>
           </div>

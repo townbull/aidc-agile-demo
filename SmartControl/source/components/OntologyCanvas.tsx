@@ -1,9 +1,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationNodeDatum } from 'd3-force'
-import { EDGES, NODES, color, edgesAmong, radius, type KEdge } from '../model/kg'
+import { EDGES, NODES, childrenOf, color, edgesAmong, radius, type OEdge } from '../model/ontology'
 
 type SimNode = SimulationNodeDatum & { i: number; r: number }
-type SimLink = { source: SimNode; target: SimNode; e: KEdge; k: number; n: number }
+type SimLink = { source: SimNode; target: SimNode; e: OEdge; k: number; n: number }
 export type Pick = { kind: 'node' | 'edge'; i: number } | null
 export type CanvasApi = { fit: () => void; zoom: (f: number) => void; relayout: () => void; center: (i: number, dy?: number) => void }
 
@@ -11,6 +11,16 @@ const WARN = 'oklch(0.84 0.13 80)'
 const EDGE_C = 'oklch(0.52 0.012 240)'
 const EDGE_HI = 'oklch(0.86 0.12 195)'
 const INK = 'oklch(0.2 0.02 240)'
+const ACT_C = 'oklch(0.62 0.12 320)'
+
+/** 六边形（动作）、圆角方形（对象类型、产品分组）的路径。 */
+function hexagon(r: number) {
+  const pts = Array.from({ length: 6 }, (_, k) => {
+    const a = (Math.PI / 3) * k
+    return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`
+  })
+  return `M${pts.join('L')}Z`
+}
 
 /** 节点名称按圆的直径折成最多两行，放不下的加省略号。 */
 function captionLines(name: string, r: number): string[] {
@@ -39,13 +49,14 @@ function captionLines(name: string, r: number): string[] {
   return lines
 }
 
-export function GraphCanvas({
+export function OntologyCanvas({
   ids,
   seed,
   layoutKey,
   pick,
   onPick,
-  onExpand,
+  onToggle,
+  expanded,
   apiRef,
 }: {
   ids: number[]
@@ -54,7 +65,9 @@ export function GraphCanvas({
   layoutKey: number
   pick: Pick
   onPick: (p: Pick) => void
-  onExpand: (i: number) => void
+  /** 双击：展开或收起下层节点 */
+  onToggle: (i: number) => void
+  expanded: Set<number>
   apiRef: Ref<CanvasApi>
 }) {
   const wrap = useRef<HTMLDivElement>(null)
@@ -91,7 +104,7 @@ export function GraphCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, seed, pos])
   const simLinks = useMemo(() => {
-    const groups = new Map<string, KEdge[]>()
+    const groups = new Map<string, OEdge[]>()
     for (const e of edges) {
       const key = e.s < e.t ? `${e.s}-${e.t}` : `${e.t}-${e.s}`
       groups.set(key, [...(groups.get(key) ?? []), e])
@@ -100,6 +113,13 @@ export function GraphCanvas({
     for (const g of groups.values())
       g.forEach((e, k) => out.push({ source: pos.current.get(e.s)!, target: pos.current.get(e.t)!, e, k, n: g.length }))
     return out
+  }, [edges])
+
+  // 同一节点同一种链接超过 6 条（如一张清单模板的 30 行）时不写链接名，免得挤满画布；点链接仍可看
+  const crowded = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const e of edges) m.set(`${e.s}:${e.type}`, (m.get(`${e.s}:${e.type}`) ?? 0) + 1)
+    return new Set([...m].filter(([, c]) => c > 6).map(([k]) => k))
   }, [edges])
 
   const applyView = () => {
@@ -138,7 +158,7 @@ export function GraphCanvas({
       if (ang > 90) ang -= 180
       if (ang < -90) ang += 180
       el.label.setAttribute('transform', `translate(${lx.toFixed(1)},${ly.toFixed(1)}) rotate(${ang.toFixed(1)})`)
-      el.label.style.display = d < s.r + t.r + 30 ? 'none' : ''
+      el.label.style.display = l.e.style === 'instance' || crowded.has(`${l.e.s}:${l.e.type}`) || d < s.r + t.r + 30 ? 'none' : ''
     }
   }
 
@@ -298,9 +318,22 @@ export function GraphCanvas({
     let wasPinned: [number | null | undefined, number | null | undefined] = [null, null]
     let lastTap = { i: -1, t: 0 }
     let downTarget: Element | null = null
+    // 点过的节点在双击判定的这段时间里先固定住：刚展开出来的节点还在移动，第二下才点得中
+    let held: { n: SimNode; fx: number | null | undefined; fy: number | null | undefined; t: number } | null = null
+    const release = () => {
+      if (!held) return
+      clearTimeout(held.t)
+      held.n.fx = held.fx
+      held.n.fy = held.fy
+      held = null
+    }
 
     const down = (ev: PointerEvent) => {
-      el.setPointerCapture(ev.pointerId)
+      try {
+        el.setPointerCapture(ev.pointerId)
+      } catch {
+        // 合成事件没有真实指针，不能捕获；不影响后面的处理
+      }
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
@@ -323,11 +356,19 @@ export function GraphCanvas({
         dragNode = pos.current.get(i) ?? null
         if (dragNode) {
           mode = 'node'
-          wasPinned = [dragNode.fx, dragNode.fy]
+          if (held && held.n === dragNode) {
+            clearTimeout(held.t)
+            wasPinned = [held.fx, held.fy]
+            held = null
+          } else {
+            release()
+            wasPinned = [dragNode.fx, dragNode.fy]
+          }
           dragNode.fx = dragNode.x
           dragNode.fy = dragNode.y
         }
       } else {
+        release()
         mode = 'pan'
       }
     }
@@ -364,12 +405,18 @@ export function GraphCanvas({
       sim.current?.alphaTarget(0)
       if (mode === 'node' && dragNode) {
         if (moved <= 3) {
-          // 点击：不固定位置；连续两次点同一节点是展开
-          dragNode.fx = wasPinned[0]
-          dragNode.fy = wasPinned[1]
+          // 点击：不固定位置（双击判定时间过后再放开）；连续两次点同一节点是展开或收起
+          const n = dragNode
+          const [fx, fy] = wasPinned
+          held = { n, fx, fy, t: window.setTimeout(() => {
+            n.fx = fx
+            n.fy = fy
+            held = null
+          }, 600) }
           const now = performance.now()
-          if (lastTap.i === dragNode.i && now - lastTap.t < 320) {
-            onExpand(dragNode.i)
+          // 触屏：自己判断双击（两次点同一节点，间隔 450 毫秒内）；鼠标用浏览器的双击事件，间隔跟随系统设置
+          if (ev.pointerType === 'touch' && lastTap.i === dragNode.i && now - lastTap.t < 450) {
+            onToggle(dragNode.i)
             lastTap = { i: -1, t: 0 }
           } else {
             lastTap = { i: dragNode.i, t: now }
@@ -385,17 +432,32 @@ export function GraphCanvas({
       dragNode = null
       mode = 'none'
     }
+    // 鼠标双击：指针被画布捕获后，事件的 target 是画布本身，按坐标找节点
+    let lastType = 'mouse'
+    const typeOf = (ev: PointerEvent) => {
+      lastType = ev.pointerType
+    }
+    const dbl = (ev: MouseEvent) => {
+      if (lastType === 'touch') return
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-node]')
+      if (hit) onToggle(Number(hit.getAttribute('data-node')))
+    }
     const wheel = (ev: WheelEvent) => {
       ev.preventDefault()
       const b = el.getBoundingClientRect()
       zoomAt(Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0018)), ev.clientX - b.left, ev.clientY - b.top)
     }
+    el.addEventListener('pointerdown', typeOf, true)
+    el.addEventListener('dblclick', dbl)
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
     return () => {
+      release()
+      el.removeEventListener('pointerdown', typeOf, true)
+      el.removeEventListener('dblclick', dbl)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
@@ -403,7 +465,8 @@ export function GraphCanvas({
       el.removeEventListener('wheel', wheel)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onPick, onExpand, size.w, size.h])
+    // pos 随视图（layoutKey）换成新的位置表，处理函数要跟着换，否则换视图后新节点点不中、拖不动
+  }, [onPick, onToggle, size.w, size.h, pos])
 
   // 悬停或选中时，突出它和相邻的节点
   const focus = hover ?? (pick?.kind === 'node' ? pick.i : null)
@@ -420,12 +483,12 @@ export function GraphCanvas({
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden">
-      <svg ref={svg} width={size.w} height={size.h} className="block touch-none select-none" role="img" aria-label={`知识图谱：${ids.length} 个节点，${edges.length} 条关系`}>
+      <svg ref={svg} width={size.w} height={size.h} className="block touch-none select-none" role="img" aria-label={`产品认知本体：${ids.length} 个节点，${edges.length} 条链接`}>
         <defs>
-          <marker id="kg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id="onto-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,1 L10,5 L0,9 z" fill={EDGE_C} />
           </marker>
-          <marker id="kg-arrow-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id="onto-arrow-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,1 L10,5 L0,9 z" fill={EDGE_HI} />
           </marker>
         </defs>
@@ -453,9 +516,10 @@ export function GraphCanvas({
                       if (el) linkEls.current.set(l.e.i, { ...cur, path: el })
                     }}
                     fill="none"
-                    stroke={on ? EDGE_HI : EDGE_C}
-                    strokeWidth={on ? 1.6 : 1.1}
-                    markerEnd={on ? 'url(#kg-arrow-hi)' : 'url(#kg-arrow)'}
+                    stroke={on ? EDGE_HI : l.e.style === 'action' ? ACT_C : EDGE_C}
+                    strokeWidth={on ? 1.6 : l.e.style === 'instance' ? 0.8 : 1.1}
+                    strokeDasharray={l.e.style === 'schema' ? '6 4' : l.e.style === 'instance' ? '2 3' : l.e.style === 'action' ? '8 3 2 3' : undefined}
+                    markerEnd={on ? 'url(#onto-arrow-hi)' : 'url(#onto-arrow)'}
                     pointerEvents="none"
                   />
                   <text
@@ -486,6 +550,11 @@ export function GraphCanvas({
               const dim = near && !near.has(n.i)
               const review = node.props['待人工确认'] === '是'
               const lines = captionLines(node.caption, n.r)
+              const kids = childrenOf(n.i).length
+              const open = expanded.has(n.i)
+              const fill = node.kind === 'group' ? color('group') : color(node.colorKey)
+              const stroke = sel ? 'oklch(0.97 0 0)' : 'oklch(0.145 0.006 240)'
+              const side = n.r * 1.8
               return (
                 <g
                   key={n.i}
@@ -499,17 +568,31 @@ export function GraphCanvas({
                   onPointerEnter={() => setHover(n.i)}
                   onPointerLeave={() => setHover(h => (h === n.i ? null : h))}
                 >
-                  <title>{`${node.zh}：${node.name}`}</title>
-                  {sel && <circle r={n.r + 7} fill="none" stroke={color(node.label, 0.45)} strokeWidth={5} />}
+                  <title>{`${node.zh}：${node.name}${kids ? `（双击${open ? '收起' : '展开'}下层 ${kids} 个）` : ''}`}</title>
+                  {sel && <circle r={n.r + 7} fill="none" stroke={color(node.colorKey, 0.45)} strokeWidth={5} />}
                   {review && <circle r={n.r + 3.5} fill="none" stroke={WARN} strokeWidth={1.6} strokeDasharray="3 2.5" />}
-                  <circle r={n.r} fill={color(node.label)} stroke={sel ? 'oklch(0.97 0 0)' : 'oklch(0.145 0.006 240)'} strokeWidth={sel ? 2 : 1.5} />
-                  <text textAnchor="middle" fontSize={n.r >= 22 ? 10.5 : 9.5} fill={INK} pointerEvents="none" style={{ fontFamily: 'var(--font-sans)', fontWeight: 500 }}>
+                  {node.kind === 'action' ? (
+                    <path d={hexagon(n.r)} fill={fill} stroke={stroke} strokeWidth={sel ? 2 : 1.5} />
+                  ) : node.kind === 'type' || node.kind === 'group' ? (
+                    <rect x={-side / 2} y={-side / 2} width={side} height={side} rx={node.kind === 'group' ? side / 2.6 : 9} fill={fill} stroke={stroke} strokeWidth={sel ? 2 : 1.5} strokeDasharray={node.kind === 'group' ? '4 3' : undefined} />
+                  ) : (
+                    <circle r={n.r} fill={fill} stroke={stroke} strokeWidth={sel ? 2 : 1.5} />
+                  )}
+                  <text textAnchor="middle" fontSize={n.r >= 22 ? 10.5 : 9.5} fill={INK} pointerEvents="none" style={{ fontFamily: 'var(--font-sans)', fontWeight: node.kind === 'object' ? 500 : 600 }}>
                     {lines.map((t, k) => (
                       <tspan key={k} x={0} y={(k - (lines.length - 1) / 2) * (n.r >= 22 ? 12 : 11) + 3.5}>
                         {t}
                       </tspan>
                     ))}
                   </text>
+                  {kids > 0 && (
+                    <g transform={`translate(${(n.r * 0.78).toFixed(1)},${(-n.r * 0.78).toFixed(1)})`} pointerEvents="none">
+                      <circle r={open ? 6.5 : 7.5} fill={open ? 'oklch(0.3 0.01 240)' : 'oklch(0.97 0 0)'} stroke="oklch(0.145 0.006 240)" strokeWidth={1.2} />
+                      <text textAnchor="middle" y={3} fontSize={open ? 10 : kids > 99 ? 6 : 7.5} fontWeight={700} fill={open ? 'oklch(0.97 0 0)' : INK} style={{ fontFamily: 'var(--font-mono)' }}>
+                        {open ? '−' : kids > 999 ? '1k+' : `+${kids}`}
+                      </text>
+                    </g>
+                  )}
                 </g>
               )
             })}
