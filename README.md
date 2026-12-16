@@ -11,7 +11,7 @@
 
 页面里的数据都是示例，客户和项目都是虚构的，刷新页面会回到初始状态。每个演示的演示路线和业务依据，见它文件夹里的 `README.md`。
 
-这些演示原来放在 [townbull/aidc-agile](https://github.com/townbull/aidc-agile) 的 `demo/` 文件夹，现在整体搬到了这里。旧的在线地址 `townbull.github.io/aidc-agile/…` 会自动跳到新地址。
+这些演示原来放在 townbull/aidc-agile 仓库的 `demo/` 文件夹，2026-12-16 整体搬到了这里。原来的在线地址 `townbull.github.io/aidc-agile/…` 已经停用，请改用上表里的新地址。
 
 ## 三种用法
 
