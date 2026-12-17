@@ -540,7 +540,7 @@ function init(): State {
   return { now: mins(12, 14, 10, 0), projects: { [one.id]: one, [zw.id]: zw }, order: [zw.id, one.id], nudged: {}, wecom: true }
 }
 
-/** 首页新建商机时用的项目信息。 */
+/** 首页创建项目时用的项目信息。 */
 export function newMeta(s: State, prompt: string): Meta {
   const made = s.order.filter(id => id !== SEED_DONE.id && id !== SEED_WAIT.id).length
   const hy = prompt.includes('海岳')
@@ -550,7 +550,7 @@ export function newMeta(s: State, prompt: string): Meta {
     ...LIVE,
     id: `p${k}`,
     code: `SC-2612-${String(k).padStart(2, '0')}`,
-    name: hy ? `海岳医疗 · 新商机 ${made + 1}` : `新商机 ${made + 1} · 制冷机房群控`,
+    name: hy ? `海岳医疗 · 新项目 ${made + 1}` : `新项目 ${made + 1} · 制冷机房群控`,
     client: hy ? LIVE.client : '待补充',
     prompt,
   }

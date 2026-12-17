@@ -58,7 +58,7 @@ export function rowOfProject(p: Project, now: number): Row {
     return { key: n.key, s, who: MINE[n.key], acct: ACCT[n.key], due, at: st.s === 'done' ? st.at : undefined }
   })
   const cur = nodes.find(n => n.s !== 'done')
-  const log: Row['log'] = [{ at: p.createdAt, text: `林知远 创建商机，上传 ${p.files.length} 份资料` }]
+  const log: Row['log'] = [{ at: p.createdAt, text: `林知远 创建项目，上传 ${p.files.length} 份资料` }]
   for (const e of p.entries) {
     if (e.kind === 'ai' && e.link && e.link !== 'confirm') log.push({ at: e.at, text: `AI 生成${NODE[e.link].out}` })
     if (e.kind === 'handoff') log.push({ at: e.at, text: '移交合同阶段 · 市场报价' })

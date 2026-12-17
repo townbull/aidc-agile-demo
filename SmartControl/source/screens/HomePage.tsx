@@ -1,16 +1,31 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ACTIONS as ONTO_ACTIONS, COUNTS as ONTO_COUNTS, SUBTYPES as ONTO_SUBTYPES, TOP_TYPES as ONTO_TYPES } from '../model/ontology'
 import { ArrowRight, ArrowUpRight, Paperclip, TriangleAlert } from 'lucide-react'
-import { LIVE, NODE, NODES, SEED_DONE, STAGE_NAME, sampleFiles, type FileRef, type StageKey } from '../model/data'
+import { LIFECYCLE, LIVE, NODE, SEED_DONE, sampleFiles, type FileRef } from '../model/data'
 import { GATE_ASK, GATE_TITLE, GATE_VERB, newMeta, numsOf, pendingMine, useStore } from '../model/store'
-import { rowOfProject } from '../model/rows'
+import { allRows, rowOfProject } from '../model/rows'
 import { ptsSum } from '../model/calc'
 import { workDiff } from '../model/time'
 import { StatusPill, TopNav } from '../components/Nav'
 import { SampleCase } from '../components/SampleCase'
-import { AiTag, Due, FileChip, HumanTag, Track } from '../components/bits'
-import { Button, Label } from '../components/ui'
+import { Due, FileChip, Track } from '../components/bits'
+import { Button, Label, cn } from '../components/ui'
+
+/** 首页下方进入模块的卡片：项目管理、产品本体用同一种样式。 */
+function ModuleCard({ to, title, desc, meta, children }: { to: string; title: string; desc: string; meta: string; children?: ReactNode }) {
+  return (
+    <Link to={to} className="group block rounded-xl border border-line bg-panel p-4 shadow-edge transition-colors hover:border-accent/40 sm:p-5">
+      <div className="flex items-center justify-between">
+        <Label>{title}</Label>
+        <ArrowUpRight className="size-4 text-ink-3 transition-colors group-hover:text-accent" />
+      </div>
+      <p className="mt-2 text-sm text-ink">{desc}</p>
+      {children}
+      <p className="num mt-1.5 text-xs text-ink-3">{meta}</p>
+    </Link>
+  )
+}
 
 export default function HomePage() {
   const nav = useNavigate()
@@ -19,25 +34,25 @@ export default function HomePage() {
   const [files, setFiles] = useState<FileRef[]>([])
   const [err, setErr] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
-  const form = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
-  // 填入样例后让「创建商机」按钮外圈扩散几次（每次填入重新播放）
+  // 点「试试」填入样例后让「创建项目」按钮外圈扩散几次（每次填入重新播放）
   const [ring, setRing] = useState(0)
   const pend = pendingMine(state)
   const mine = state.order.map(id => state.projects[id])
   const done = state.projects[SEED_DONE.id]
   const DN = numsOf(done)
   const ready = !!text.trim() && files.length > 0
+  // 与项目管理页同一口径：全部项目（含同事的），已移交的算完成
+  const rows = useMemo(() => allRows(state), [state])
+  const handed = rows.filter(r => r.kind === 'handoff').length
 
-  /** 填入样例商机（「试试」和右侧样例的引导共用）；从右侧点时输入框不在眼前就滚过去，触屏上不弹键盘。 */
-  const trySample = (from: 'chip' | 'guide') => {
+  /** 「试试」：填入样例项目（海岳医疗，含 4 份资料）。 */
+  const trySample = () => {
     setText(LIVE.prompt)
     setFiles(sampleFiles(LIVE.tender))
     setErr('')
     setRing(r => r + 1)
-    const r = form.current?.getBoundingClientRect()
-    if (from === 'guide' && r && (r.top < 64 || r.bottom > window.innerHeight)) form.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    if (from === 'chip' || window.matchMedia('(pointer: fine)').matches) area.current?.focus({ preventScroll: from === 'guide' })
+    area.current?.focus()
   }
 
   const create = () => {
@@ -72,9 +87,9 @@ export default function HomePage() {
               上传暖通图纸与招标文件，AI 完成点表拆解、群控柜选型、OEM 询价和成本定价。补齐商机信息、确认软硬件需求，这两步由你拍板。
             </p>
 
-            <div ref={form} className="mt-8 rounded-xl border border-line-strong bg-panel shadow-edge transition-colors focus-within:border-accent/70">
+            <div className="mt-8 rounded-xl border border-line-strong bg-panel shadow-edge transition-colors focus-within:border-accent/70">
               <label htmlFor="brief" className="sr-only">
-                描述商机
+                描述项目
               </label>
               <textarea
                 id="brief"
@@ -88,7 +103,7 @@ export default function HomePage() {
                     create()
                   }
                 }}
-                placeholder="描述商机：客户、地点、机房规模、交付期……把暖通图纸和招标文件一起附上"
+                placeholder="描述项目：客户、地点、机房规模、交付期……把暖通图纸和招标文件一起附上"
                 className="block w-full resize-none bg-transparent px-5 pt-4 pb-2 text-base leading-relaxed text-ink placeholder:text-ink-3 focus:outline-none"
               />
               {files.length > 0 && (
@@ -120,7 +135,7 @@ export default function HomePage() {
                   }}
                 />
                 <Button key={ring} variant="primary" onClick={create} disabled={!text.trim() && !files.length} className={ring > 0 && ready ? 'cta-ring' : undefined}>
-                  创建商机
+                  创建项目
                   <ArrowRight className="size-4" strokeWidth={2} />
                 </Button>
               </div>
@@ -136,7 +151,7 @@ export default function HomePage() {
               <span className="text-xs text-ink-3">试试</span>
               <button
                 type="button"
-                onClick={() => trySample('chip')}
+                onClick={trySample}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-xs text-ink-2 transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
               >
                 海岳医疗 · 东院区制冷机房
@@ -153,31 +168,18 @@ export default function HomePage() {
               cabs={DN.cabs}
               wall={DN.wall}
               stats={[
-                { k: '点表', v: String(ptsSum(DN.raw)), u: '点', to: `/p/${done.id}?view=req`, tip: 'AI 从图纸拆出的点位。点开看需求拆解清单' },
-                { k: '柜体', v: String(DN.cabs.length), u: `台 · 非标 ${DN.nNs}`, to: `/p/${done.id}?view=spec`, tip: '按选型规则选出的柜体。点开看选型清单和柜体型号清单' },
-                {
-                  k: '出保利价',
-                  v: `T+${done.handoff ? workDiff(done.T0, done.handoff) : 0}`,
-                  u: '计划 T+5',
-                  to: `/p/${done.id}?view=price`,
-                  tip: '从创建商机到出保利价用了几个工作日（计划 5 个）。点开看报价清单',
-                },
+                { k: '点表', v: String(ptsSum(DN.raw)), u: '点', tip: 'AI 从图纸拆出的点位' },
+                { k: '柜体', v: String(DN.cabs.length), u: `台 · 非标 ${DN.nNs}`, tip: '按选型规则选出的柜体' },
+                { k: '出保利价', v: `T+${done.handoff ? workDiff(done.T0, done.handoff) : 0}`, u: '计划 T+5', tip: '从创建项目到出保利价用的工作日（计划 5 个）' },
               ]}
               step={ready ? 1 : 0}
-              onTry={() => trySample('guide')}
-              onCreate={create}
             />
           </div>
         </section>
 
         <section className="relative mx-auto grid max-w-[1200px] gap-12 border-t border-line px-5 pt-10 pb-20 lg:grid-cols-[1.06fr_1fr] lg:gap-14 lg:px-10">
           <div>
-            <div className="flex items-center justify-between">
-              <Label>待你处理 · {pend.length}</Label>
-              <Link to="/projects" className="inline-flex items-center gap-1 text-xs text-ink-3 transition-colors hover:text-accent">
-                项目管理 <ArrowUpRight className="size-3.5" />
-              </Link>
-            </div>
+            <Label>待你处理 · {pend.length}</Label>
             <div className="mt-4 space-y-3">
               {pend.length ? (
                 pend.map(({ p, key, due }) => (
@@ -230,44 +232,23 @@ export default function HomePage() {
             </ul>
           </div>
 
-          <div>
-            <Label>流程 · 需求与技术阶段</Label>
-            <div className="mt-4 space-y-5">
-              {(['need', 'tech'] as StageKey[]).map(sk => (
-                <div key={sk}>
-                  <div className="text-xs text-ink-2">{STAGE_NAME[sk]}</div>
-                  <ol className="mt-2 border-t border-line">
-                    {NODES.filter(n => n.stage === sk).map(n => (
-                      <li key={n.key} className="grid grid-cols-[28px_1fr_auto] items-start gap-3 border-b border-line py-3">
-                        <span className="num pt-0.5 font-mono text-xs text-ink-3">{n.no}</span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 text-sm text-ink">
-                            {n.name}
-                            {n.human ? <HumanTag /> : <AiTag />}
-                          </div>
-                          <div className="mt-0.5 text-xs leading-relaxed text-ink-3">
-                            {n.does} → <span className="text-ink-2">{n.out}</span>
-                          </div>
-                        </div>
-                        <span className="num pt-0.5 font-mono text-xs text-ink-3">T+{n.t}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 text-xs leading-relaxed text-ink-3">AI 生成的每一条都标注出处；只有标「人工」的两个节点需要你确认，其余节点自动流转，超时会提醒。</p>
-
-            <Link to="/ontology" className="group mt-8 block rounded-xl border border-line bg-panel p-4 shadow-edge transition-colors hover:border-accent/40 sm:p-5">
-              <div className="flex items-center justify-between">
-                <Label>产品本体</Label>
-                <ArrowUpRight className="size-4 text-ink-3 transition-colors group-hover:text-accent" />
-              </div>
-              <p className="mt-2 text-sm text-ink">按对象、属性、链接、动作组织智控产品：产品线、柜体、清单模板、HICS 产品、选型规则和报价区间</p>
-              <p className="num mt-1 text-xs text-ink-3">
-                {ONTO_TYPES.length} 个对象类型（{ONTO_SUBTYPES.length} 个产品子类型）· {ONTO_ACTIONS.length} 个动作 · {ONTO_COUNTS.objects} 个对象 · 双击展开或收起 · 含本体结构编辑器
-              </p>
-            </Link>
+          <div className="space-y-4">
+            <ModuleCard to="/projects" title="项目管理" desc="按全周期跟踪每个项目：需求、技术阶段由 AI 推进，人工只确认两次" meta={`${rows.length} 个项目（在途 ${rows.length - handed}，已移交 ${handed}）· 进度、负责人、截止时间一览 · 超时可以提醒`}>
+              <ol aria-label="项目全周期" className="mt-3 grid grid-cols-8 gap-1">
+                {LIFECYCLE.map((l, i) => (
+                  <li key={l.name} className="min-w-0">
+                    <div className={cn('h-1 rounded-full', i < 2 ? 'bg-accent' : 'bg-line-strong')} />
+                    <div className={cn('mt-1.5 truncate text-xs', i < 2 ? 'text-ink' : 'text-ink-3')}>{l.name}</div>
+                  </li>
+                ))}
+              </ol>
+            </ModuleCard>
+            <ModuleCard
+              to="/ontology"
+              title="产品本体"
+              desc="按对象、属性、链接、动作组织智控产品：产品线、柜体、清单模板、HICS 产品、选型规则和报价区间"
+              meta={`${ONTO_TYPES.length} 个对象类型（${ONTO_SUBTYPES.length} 个产品子类型）· ${ONTO_ACTIONS.length} 个动作 · ${ONTO_COUNTS.objects} 个对象 · 双击展开或收起 · 含本体结构编辑器`}
+            />
           </div>
         </section>
       </main>

@@ -125,7 +125,7 @@ export default function ProjectsPage() {
           </div>
           <Link to="/" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-strong">
             <Plus className="size-4" strokeWidth={2} />
-            新建商机
+            新建项目
           </Link>
         </div>
 
