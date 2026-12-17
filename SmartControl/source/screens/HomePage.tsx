@@ -78,13 +78,13 @@ export default function HomePage() {
         <section className="relative mx-auto grid max-w-[1200px] items-center gap-12 px-5 pt-12 pb-14 sm:pt-16 lg:grid-cols-[1.06fr_1fr] lg:gap-14 lg:px-10 lg:pt-20">
           <div className="rise">
             <Label>高效机房群控 · 项目敏捷平台</Label>
-            <h1 className="mt-5 text-[32px] leading-[1.22] font-semibold tracking-[-0.03em] text-ink sm:text-5xl sm:leading-[1.14] sm:tracking-[-0.02em]">
-              从暖通图纸到保利价，
+            <h1 className="mt-5 text-[40px] leading-[1.18] font-semibold tracking-[-0.03em] text-ink sm:text-6xl sm:leading-[1.1] sm:tracking-[-0.02em]">
+              点表不用数，
               <br />
-              只需确认两次
+              报价<span className="text-accent">心里有数</span>
             </h1>
-            <p className="mt-5 max-w-[34em] text-base leading-relaxed text-ink-2">
-              上传暖通图纸与招标文件，AI 完成点表拆解、群控柜选型、OEM 询价和成本定价。补齐商机信息、确认软硬件需求，这两步由你拍板。
+            <p className="mt-5 max-w-[34em] text-base leading-relaxed text-pretty text-ink-2">
+              上传暖通图纸和招标文件，AI 拆点表、选柜体、询价定价，你只拍板两次，最快一个工作日拿到保利价。没有图纸？点「试试」，用样例走一遍。
             </p>
 
             <div className="mt-8 rounded-xl border border-line-strong bg-panel shadow-edge transition-colors focus-within:border-accent/70">
