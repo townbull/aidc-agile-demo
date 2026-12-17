@@ -8,7 +8,7 @@ import { rowOfProject } from '../model/rows'
 import { ptsSum } from '../model/calc'
 import { workDiff } from '../model/time'
 import { StatusPill, TopNav } from '../components/Nav'
-import { IsoCabs } from '../components/Iso'
+import { SampleCase } from '../components/SampleCase'
 import { AiTag, Due, FileChip, HumanTag, Track } from '../components/bits'
 import { Button, Label } from '../components/ui'
 
@@ -19,12 +19,26 @@ export default function HomePage() {
   const [files, setFiles] = useState<FileRef[]>([])
   const [err, setErr] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
+  const form = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
+  // 填入样例后让「创建商机」按钮外圈扩散几次（每次填入重新播放）
+  const [ring, setRing] = useState(0)
   const pend = pendingMine(state)
   const mine = state.order.map(id => state.projects[id])
   const done = state.projects[SEED_DONE.id]
   const DN = numsOf(done)
-  const cnt = (k: string) => DN.cabs.filter(c => c.kind === k).length
+  const ready = !!text.trim() && files.length > 0
+
+  /** 填入样例商机（「试试」和右侧样例的引导共用）；从右侧点时输入框不在眼前就滚过去，触屏上不弹键盘。 */
+  const trySample = (from: 'chip' | 'guide') => {
+    setText(LIVE.prompt)
+    setFiles(sampleFiles(LIVE.tender))
+    setErr('')
+    setRing(r => r + 1)
+    const r = form.current?.getBoundingClientRect()
+    if (from === 'guide' && r && (r.top < 64 || r.bottom > window.innerHeight)) form.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (from === 'chip' || window.matchMedia('(pointer: fine)').matches) area.current?.focus({ preventScroll: from === 'guide' })
+  }
 
   const create = () => {
     if (!text.trim() && !files.length) {
@@ -58,7 +72,7 @@ export default function HomePage() {
               上传暖通图纸与招标文件，AI 完成点表拆解、群控柜选型、OEM 询价和成本定价。补齐商机信息、确认软硬件需求，这两步由你拍板。
             </p>
 
-            <div className="mt-8 rounded-xl border border-line-strong bg-panel shadow-edge transition-colors focus-within:border-accent/70">
+            <div ref={form} className="mt-8 rounded-xl border border-line-strong bg-panel shadow-edge transition-colors focus-within:border-accent/70">
               <label htmlFor="brief" className="sr-only">
                 描述商机
               </label>
@@ -105,7 +119,7 @@ export default function HomePage() {
                     e.target.value = ''
                   }}
                 />
-                <Button variant="primary" onClick={create} disabled={!text.trim() && !files.length}>
+                <Button key={ring} variant="primary" onClick={create} disabled={!text.trim() && !files.length} className={ring > 0 && ready ? 'cta-ring' : undefined}>
                   创建商机
                   <ArrowRight className="size-4" strokeWidth={2} />
                 </Button>
@@ -122,12 +136,7 @@ export default function HomePage() {
               <span className="text-xs text-ink-3">试试</span>
               <button
                 type="button"
-                onClick={() => {
-                  setText(LIVE.prompt)
-                  setFiles(sampleFiles(LIVE.tender))
-                  setErr('')
-                  area.current?.focus()
-                }}
+                onClick={() => trySample('chip')}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-xs text-ink-2 transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
               >
                 海岳医疗 · 东院区制冷机房
@@ -139,31 +148,25 @@ export default function HomePage() {
 
           <div className="relative">
             <div className="pointer-events-none absolute -inset-8 bg-[radial-gradient(55%_50%_at_50%_45%,oklch(0.86_0.12_195/0.08),transparent)]" />
-            <figure className="relative rounded-xl border border-line bg-panel/70 p-5 shadow-edge sm:p-6">
-              <div className="flex items-center justify-between gap-4">
-                <Label>群控柜排布 · {DN.cabs.length} 台</Label>
-                <span className="num hidden font-mono text-xs text-ink-3 sm:inline">
-                  主控 ×{cnt('main')} · 水泵 ×{cnt('pump')} · 冷却塔 ×{cnt('tower')} · 阀门箱 ×{cnt('valve')}
-                </span>
-              </div>
-              <IsoCabs cabs={DN.cabs} wall={DN.wall} className="mt-3" />
-              <div className="mt-2 grid grid-cols-3 divide-x divide-line border-t border-line pt-4">
-                {[
-                  ['点表', String(ptsSum(DN.raw)), '点'],
-                  ['柜体', String(DN.cabs.length), `台 · 非标 ${DN.nNs}`],
-                  ['出保利价', `T+${done.handoff ? workDiff(done.T0, done.handoff) : 0}`, '计划 T+5'],
-                ].map(([k, v, u]) => (
-                  <div key={k} className="px-4 first:pl-0">
-                    <div className="text-xs text-ink-3">{k}</div>
-                    <div className="num mt-1 flex items-baseline gap-1.5 whitespace-nowrap">
-                      <span className="text-xl font-medium text-ink">{v}</span>
-                      <span className="text-xs text-ink-3">{u}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <figcaption className="mt-4 text-xs text-ink-3">澜湾数据中心一期：技术参数确认节点按选型规则生成的柜体排布</figcaption>
-            </figure>
+            <SampleCase
+              project={{ id: done.id, name: done.name }}
+              cabs={DN.cabs}
+              wall={DN.wall}
+              stats={[
+                { k: '点表', v: String(ptsSum(DN.raw)), u: '点', to: `/p/${done.id}?view=req`, tip: 'AI 从图纸拆出的点位。点开看需求拆解清单' },
+                { k: '柜体', v: String(DN.cabs.length), u: `台 · 非标 ${DN.nNs}`, to: `/p/${done.id}?view=spec`, tip: '按选型规则选出的柜体。点开看选型清单和柜体型号清单' },
+                {
+                  k: '出保利价',
+                  v: `T+${done.handoff ? workDiff(done.T0, done.handoff) : 0}`,
+                  u: '计划 T+5',
+                  to: `/p/${done.id}?view=price`,
+                  tip: '从创建商机到出保利价用了几个工作日（计划 5 个）。点开看报价清单',
+                },
+              ]}
+              step={ready ? 1 : 0}
+              onTry={() => trySample('guide')}
+              onCreate={create}
+            />
           </div>
         </section>
 

@@ -1,11 +1,23 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationNodeDatum } from 'd3-force'
 import { EDGES, NODES, childrenOf, color, edgesAmong, radius, type OEdge } from '../model/ontology'
+import { portableColors, type CanvasPicture, type CanvasSnap } from '../model/ontologyCanvas'
 
 type SimNode = SimulationNodeDatum & { i: number; r: number }
 type SimLink = { source: SimNode; target: SimNode; e: OEdge; k: number; n: number }
 export type Pick = { kind: 'node' | 'edge'; i: number } | null
-export type CanvasApi = { fit: () => void; zoom: (f: number) => void; relayout: () => void; center: (i: number, dy?: number) => void }
+export type CanvasApi = {
+  fit: () => void
+  zoom: (f: number) => void
+  relayout: () => void
+  center: (i: number, dy?: number) => void
+  /** 画布此刻的样子：尺寸、缩放与平移、每个节点的位置和是否钉住（导出画布用） */
+  snapshot: () => CanvasSnap | null
+  /** 画布上全部节点的独立 SVG（导出画布用），顶上写标题和一行说明 */
+  picture: (title: string, sub: string) => CanvasPicture | null
+}
+/** 导入的画布：换到这个 layoutKey 时按记下的位置摆放节点、恢复缩放与平移，不重新布局。 */
+export type CanvasPreset = { key: number; snap: CanvasSnap }
 
 const WARN = 'oklch(0.84 0.13 80)'
 const EDGE_C = 'oklch(0.52 0.012 240)'
@@ -58,6 +70,7 @@ export function OntologyCanvas({
   onToggle,
   expanded,
   apiRef,
+  preset,
 }: {
   ids: number[]
   seed?: number
@@ -69,6 +82,7 @@ export function OntologyCanvas({
   onToggle: (i: number) => void
   expanded: Set<number>
   apiRef: Ref<CanvasApi>
+  preset?: CanvasPreset | null
 }) {
   const wrap = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
@@ -77,7 +91,14 @@ export function OntologyCanvas({
   const [hover, setHover] = useState<number | null>(null)
   const view = useRef({ x: 0, y: 0, k: 1 })
   const sim = useRef<Simulation<SimNode, SimLink> | null>(null)
-  const pos = useMemo(() => ({ current: new Map<number, SimNode>() }), [layoutKey])
+  const pos = useMemo(() => {
+    const m = new Map<number, SimNode>()
+    if (preset?.key === layoutKey)
+      for (const [i, p] of preset.snap.pos) m.set(i, { i, r: radius(NODES[i]), x: p.x, y: p.y, fx: p.pinned ? p.x : null, fy: p.pinned ? p.y : null })
+    return { current: m }
+    // 导入的画布与 layoutKey 同时到达，只在换视图时读一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layoutKey])
   const laidOut = useRef<number | null>(null)
   const fitOnSettle = useRef(false)
   const nodeEls = useRef(new Map<number, SVGGElement>())
@@ -227,6 +248,80 @@ export function OntologyCanvas({
       }
       requestAnimationFrame(step)
     },
+    snapshot: () => {
+      if (!simNodes.length || !size.w) return null
+      return {
+        w: size.w,
+        h: size.h,
+        view: { ...view.current },
+        pos: new Map(simNodes.map(n => [n.i, { x: n.x!, y: n.y!, pinned: n.fx != null && n.fy != null }])),
+      }
+    },
+    picture: (title: string, sub: string) => {
+      const el = svg.current
+      if (!el || !simNodes.length) return null
+      let x0 = Infinity
+      let y0 = Infinity
+      let x1 = -Infinity
+      let y1 = -Infinity
+      for (const n of simNodes) {
+        x0 = Math.min(x0, n.x! - n.r - 12)
+        y0 = Math.min(y0, n.y! - n.r - 12)
+        x1 = Math.max(x1, n.x! + n.r + 12)
+        y1 = Math.max(y1, n.y! + n.r + 12)
+      }
+      const pad = 36
+      const head = 64
+      const w = Math.max(560, Math.ceil(x1 - x0 + pad * 2))
+      const h = Math.ceil(y1 - y0 + pad * 2 + head)
+      const vx = Math.floor((x0 + x1) / 2 - w / 2)
+      const vy = Math.floor(y0 - pad - head)
+      const c = el.cloneNode(true) as SVGSVGElement
+      c.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+      c.setAttribute('width', String(w))
+      c.setAttribute('height', String(h))
+      c.setAttribute('viewBox', `${vx} ${vy} ${w} ${h}`)
+      for (const a of ['class', 'role', 'aria-label']) c.removeAttribute(a)
+      const bg = c.querySelector(':scope > rect')
+      bg?.setAttribute('x', String(vx))
+      bg?.setAttribute('y', String(vy))
+      bg?.setAttribute('width', String(w))
+      bg?.setAttribute('height', String(h))
+      bg?.setAttribute('fill', 'oklch(0.145 0.006 240)')
+      c.querySelector(':scope > g')?.removeAttribute('transform')
+      c.querySelectorAll('title').forEach(t => t.remove())
+      c.querySelectorAll('path[stroke="transparent"]').forEach(p => p.remove())
+      c.querySelectorAll('text').forEach(t => t.style.display === 'none' && t.remove())
+      c.querySelectorAll('[data-node], [data-edge]').forEach(g => {
+        for (const a of ['data-node', 'data-edge', 'class']) g.removeAttribute(a)
+      })
+      c.querySelectorAll<SVGElement>('[style]').forEach(e => {
+        e.style.removeProperty('opacity')
+        e.style.removeProperty('transition')
+        if (!e.getAttribute('style')?.trim()) e.removeAttribute('style')
+      })
+      const ns = 'http://www.w3.org/2000/svg'
+      const line = (text: string, dy: number, size: number, fill: string, weight: number) => {
+        const t = document.createElementNS(ns, 'text')
+        t.setAttribute('x', String(vx + 24))
+        t.setAttribute('y', String(vy + dy))
+        t.setAttribute('font-size', String(size))
+        t.setAttribute('font-weight', String(weight))
+        t.setAttribute('fill', fill)
+        t.setAttribute('style', 'font-family: var(--font-sans)')
+        t.textContent = text
+        c.appendChild(t)
+      }
+      line(title, 30, 16, 'oklch(0.965 0.003 240)', 600)
+      line(sub, 50, 11, 'oklch(0.64 0.01 240)', 400)
+      const css = getComputedStyle(document.documentElement)
+      const fam = (v: string, fb: string) => (css.getPropertyValue(v).trim() || fb).replace(/"/g, "'")
+      const out = new XMLSerializer()
+        .serializeToString(c)
+        .replace(/var\(--font-sans\)/g, fam('--font-sans', 'sans-serif'))
+        .replace(/var\(--font-mono\)/g, fam('--font-mono', 'monospace'))
+      return { svg: '<?xml version="1.0" encoding="UTF-8"?>\n' + portableColors(out), w, h }
+    },
   }))
 
   // 容器尺寸
@@ -268,7 +363,32 @@ export function OntologyCanvas({
         fit(true)
       }
     })
-    if (laidOut.current !== layoutKey) {
+    const ps = preset?.key === layoutKey ? preset.snap : null
+    if (laidOut.current !== layoutKey && ps) {
+      // 导入的画布：按导出时的位置摆放，画布尺寸不同就整体挪到中间；导出时看到的区域放大缩小到能完整看见；不重新布局
+      laidOut.current = layoutKey
+      s.stop()
+      const dx = size.w / 2 - ps.w / 2
+      const dy = size.h / 2 - ps.h / 2
+      for (const n of simNodes) {
+        n.x! += dx
+        n.y! += dy
+        if (n.fx != null && n.fy != null) {
+          n.fx += dx
+          n.fy += dy
+        }
+        n.vx = 0
+        n.vy = 0
+      }
+      const k0 = ps.view.k
+      const cx = (ps.w / 2 - ps.view.x) / k0 + dx
+      const cy = (ps.h / 2 - ps.view.y) / k0 + dy
+      const k = Math.min(3, Math.max(0.12, k0 * Math.min(1, size.w / ps.w, size.h / ps.h)))
+      view.current = { k, x: size.w / 2 - cx * k, y: size.h / 2 - cy * k }
+      draw()
+      applyView()
+      s.alpha(0)
+    } else if (laidOut.current !== layoutKey) {
       // 新视图：先在后台算好布局再显示，并适应窗口
       laidOut.current = layoutKey
       s.stop()

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import type { Cab } from '../model/calc'
 
 export function useWidth<T extends HTMLElement>() {
@@ -33,8 +33,27 @@ const H = 2.2
 
 const groupName = (c: Cab) => (c.kind === 'main' ? '中央智控柜' : c.kind === 'tower' ? '冷却塔柜' : c.name.startsWith('冷冻') ? '冷冻水泵柜' : '冷却水泵柜')
 
-/** 配电间里一排落地柜的正视图：柜宽按选型结果，超出预留柜位的部分标琥珀色。 */
-export function IsoCabs({ cabs, wall, labels = true, className }: { cabs: Cab[]; wall: number; labels?: boolean; className?: string }) {
+/**
+ * 配电间里一排落地柜的正视图：柜宽按选型结果，超出预留柜位的部分标琥珀色。
+ * 传了 onActive 时柜子可以悬停、点选（触屏点一下）、用 Tab 键选中，选中的柜子描青色边、其余变淡；intro 时柜子依次升起。
+ */
+export function IsoCabs({
+  cabs,
+  wall,
+  labels = true,
+  className,
+  active = null,
+  onActive,
+  intro = false,
+}: {
+  cabs: Cab[]
+  wall: number
+  labels?: boolean
+  className?: string
+  active?: string | null
+  onActive?: (id: string | null) => void
+  intro?: boolean
+}) {
   const [ref, w] = useWidth<HTMLDivElement>()
   const row = cabs.filter(c => c.kind !== 'valve')
   const xs: number[] = []
@@ -77,11 +96,27 @@ export function IsoCabs({ cabs, wall, labels = true, className }: { cabs: Cab[];
     const doors = c.w >= 1000 ? 2 : 1
     const dw = (c.w / 1000 - 0.08) / doors
     const n = c.vfd?.n ?? 0
+    const on = active === c.id
     return (
-      <g key={c.id}>
-        <polygon points={pts([x0, 0, H], [x1, 0, H], [x1, D, H], [x0, D, H])} fill={TOP} stroke={c.kind === 'main' ? ACCENT : EDGE} strokeOpacity={c.kind === 'main' ? 0.8 : 1} strokeLinejoin="round" />
+      <g
+        key={c.id}
+        className={[intro && 'cab-in', onActive && 'cursor-pointer outline-none'].filter(Boolean).join(' ') || undefined}
+        style={{ animationDelay: intro ? `${120 + i * 70}ms` : undefined, opacity: active && !on ? 0.42 : 1, transition: 'opacity 160ms' }}
+        {...(onActive && {
+          tabIndex: 0,
+          role: 'button',
+          'aria-label': `${c.id} ${c.name}，${c.w} 宽，${c.std ? '标柜' : '非标'}`,
+          'aria-pressed': on,
+          onPointerEnter: (e: RPointerEvent) => e.pointerType === 'mouse' && onActive(c.id),
+          onPointerLeave: (e: RPointerEvent) => e.pointerType === 'mouse' && onActive(null),
+          onPointerDown: (e: RPointerEvent) => e.pointerType !== 'mouse' && onActive(on ? null : c.id),
+          onFocus: () => onActive(c.id),
+          onBlur: () => onActive(null),
+        })}
+      >
+        <polygon points={pts([x0, 0, H], [x1, 0, H], [x1, D, H], [x0, D, H])} fill={on ? 'oklch(0.36 0.03 205)' : TOP} stroke={on || c.kind === 'main' ? ACCENT : EDGE} strokeOpacity={c.kind === 'main' && !on ? 0.8 : 1} strokeLinejoin="round" />
         {i === row.length - 1 && <polygon points={pts([x1, 0, 0], [x1, D, 0], [x1, D, H], [x1, 0, H])} fill={SIDE} stroke={EDGE} strokeLinejoin="round" />}
-        <rect x={fx(0)} y={fy(H)} width={fx(c.w / 1000) - fx(0)} height={fy(0) - fy(H)} fill={FRONT} stroke={warn ? WARN : EDGE} strokeOpacity={warn ? 0.9 : 1} />
+        <rect x={fx(0)} y={fy(H)} width={fx(c.w / 1000) - fx(0)} height={fy(0) - fy(H)} fill={on ? 'oklch(0.29 0.02 215)' : FRONT} stroke={on ? ACCENT : warn ? WARN : EDGE} strokeWidth={on ? 1.6 : 1} strokeOpacity={warn && !on ? 0.9 : 1} />
         <rect x={fx(0)} y={fy(0.1)} width={fx(c.w / 1000) - fx(0)} height={fy(0) - fy(0.1)} fill="oklch(0.17 0.006 240)" />
         {Array.from({ length: doors }, (_, d) => (
           <rect key={d} x={fx(0.04 + d * dw) + 1} y={fy(H - 0.05)} width={fx(dw) - fx(0) - 2} height={fy(0.14) - fy(H - 0.05)} rx={1.5} fill="none" stroke={EDGE} strokeOpacity={0.7} />
@@ -121,7 +156,7 @@ export function IsoCabs({ cabs, wall, labels = true, className }: { cabs: Cab[];
     )
   }
 
-  const [fx0, fy0] = P(0, 0, 0)
+  const fy0 = P(0, 0, 0)[1]
   const dimY = fy0 + (showLabels ? 58 : 22)
   const room0 = P(0, 0, 0)[0]
   const room1 = P(room, 0, 0)[0]

@@ -58,6 +58,14 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes cab-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cta-ring {
+  0% { box-shadow: 0 0 0 0 oklch(0.86 0.12 195 / 0.6); }
+  80%, 100% { box-shadow: 0 0 0 9px oklch(0.86 0.12 195 / 0); }
+}
 
 @layer base {
   html, body, #root { height: 100%; }
@@ -99,6 +107,9 @@
 .slide-in { animation: slide-in 220ms ease-out both; }
 .flash { animation: flash 1.4s ease-out 1; }
 .spin { animation: spin 0.9s linear infinite; }
+/* 首页样例：柜子依次升起（只用 backwards，播完不占住 transform）；引导时「创建商机」按钮外圈扩散三次 */
+.cab-in { animation: cab-in 480ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.cta-ring { animation: cta-ring 1.3s ease-out 3; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

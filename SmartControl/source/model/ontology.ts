@@ -32,7 +32,7 @@ export type MatchSel = { inverterType: number | null; hasVfdFan: number | null; 
 type RawNode = [string, number, string, Record<string, unknown>, string[], string, MatchSel?]
 type RawEdge = [number, number, number, Record<string, string>]
 type Raw = {
-  meta: { 价格日期: string; 生成时间: string; 资料: string[]; 资料简称: Record<string, string>; 零部件: number; 待人工确认: number; 条数: Record<string, number> }
+  meta: { 结构版本: string; 价格日期: string; 生成时间: string; 资料: string[]; 资料简称: Record<string, string>; 零部件: number; 待人工确认: number; 条数: Record<string, number> }
   types: RawType[]
   links: RawLink[]
   actions: RawAction[]

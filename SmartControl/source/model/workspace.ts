@@ -160,7 +160,7 @@ export function storeSaves(list: SavePoint[]): string | null {
     localStorage.setItem(KEYS.saves, JSON.stringify({ list }))
     return null
   } catch {
-    return '浏览器的存储空间满了：删掉一些旧的保存点，或先「导出画布」把它们存成文件。'
+    return '浏览器的存储空间满了：删掉一些旧的保存点，或先「下载」要留的保存点，把它们存成文件。'
   }
 }
 export function makeSave(v: Omit<SavePoint, 'id' | 'at' | 'digest'>): SavePoint {

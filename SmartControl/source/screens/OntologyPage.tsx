@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Crosshair, Expand, LocateFixed, Minus, PencilRuler, Play, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Crosshair, Download, Expand, Layers, Loader2, LocateFixed, Minus, PencilRuler, Play, Plus, RotateCcw, Search, Trash2, Upload, X } from 'lucide-react'
 import { TopNav } from '../components/Nav'
-import { OntologyCanvas, type CanvasApi, type Pick as CanvasPick } from '../components/OntologyCanvas'
+import { OntologyCanvas, type CanvasApi, type CanvasPreset, type Pick as CanvasPick } from '../components/OntologyCanvas'
+import { beijing, downloadFile, pickFile } from '../model/files'
+import { buildCanvasZip, currentSchema, loadCanvas, readCanvasFile, svgToPng } from '../model/ontologyCanvas'
 import { Label, cn } from '../components/ui'
 import {
   ACTIONS,
@@ -472,7 +474,35 @@ function Legend() {
   )
 }
 
-function Overview({ ids, onType }: { ids: number[]; onType: (k: string) => void }) {
+type Msg = { tone: 'ok' | 'warn' | 'err'; text: string }
+
+/** 「当前画布」里的导出、导入：导出拖动、展开或收起之后的当前视图；导入时本体结构须与当前一致。 */
+function CanvasTools({ busy, msg, onExport, onImport }: { busy: 'export' | 'import' | null; msg: Msg | null; onExport: () => void; onImport: () => void }) {
+  return (
+    <div className="rounded-lg border border-line px-3 py-3">
+      <div className="flex flex-wrap gap-2">
+        <Btn onClick={onExport} disabled={!!busy}>
+          {busy === 'export' ? <Loader2 className="spin size-3.5" /> : <Download className="size-3.5" />}
+          导出画布
+        </Btn>
+        <Btn onClick={onImport} disabled={!!busy}>
+          {busy === 'import' ? <Loader2 className="spin size-3.5" /> : <Upload className="size-3.5" />}
+          导入画布…
+        </Btn>
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-ink-3">
+        导出拖动、展开或收起之后的当前视图（zip，附画布图片和节点、链接表格）。导入时本体结构须与当前一致（<span className="font-mono text-ink-2">{currentSchema().version}</span>），不一致不导入。
+      </p>
+      {msg && (
+        <p role={msg.tone === 'err' ? 'alert' : 'status'} className={cn('mt-2 rounded-md px-2.5 py-2 text-xs leading-relaxed break-words', msg.tone === 'ok' ? 'bg-ok/10 text-ok' : msg.tone === 'warn' ? 'bg-warn/10 text-warn' : 'bg-danger/10 text-danger')}>
+          {msg.text}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Overview({ ids, onType, tools }: { ids: number[]; onType: (k: string) => void; tools: ReactNode }) {
   const set = useMemo(() => new Set(ids), [ids])
   const kinds = useMemo(() => {
     const m = new Map<string, number>()
@@ -493,6 +523,7 @@ function Overview({ ids, onType }: { ids: number[]; onType: (k: string) => void 
           {ids.length} 个节点 · {nE} 条链接
         </p>
       </div>
+      {tools}
       <Section title="画布上的对象">
         <div className="flex flex-wrap gap-1.5">
           {kinds.map(([k, c]) =>
@@ -657,6 +688,10 @@ export default function OntologyPage() {
   const [pick, setPick] = useState<CanvasPick>(null)
   const [q, setQ] = useState('')
   const [sheet, setSheet] = useState(false)
+  const [preset, setPreset] = useState<CanvasPreset | null>(null)
+  const [busy, setBusy] = useState<'export' | 'import' | null>(null)
+  const [msg, setMsg] = useState<Msg | null>(null)
+  const [toast, setToast] = useState('')
   const api = useRef<CanvasApi>(null)
   const [params, setParams] = useSearchParams()
   useEffect(() => {
@@ -679,6 +714,7 @@ export default function OntologyPage() {
     setLayoutKey(k => k + 1)
     setPick(null)
     setSheet(false)
+    setMsg(null)
   }
   const onPick = useCallback((p: CanvasPick) => {
     setPick(p)
@@ -749,6 +785,57 @@ export default function OntologyPage() {
     hiddenNb: neighborsOf(i).filter(k => !idSet.has(k)).length,
   })
 
+  // ------------------------------------------------------------ 导出、导入当前画布
+  const flash = (t: string) => {
+    setToast(t)
+    window.setTimeout(() => setToast(x => (x === t ? '' : x)), 4000)
+  }
+  const exportCanvas = async () => {
+    const snap = api.current?.snapshot()
+    if (!snap) return setMsg({ tone: 'err', text: '画布还没有准备好，稍后再试。' })
+    setBusy('export')
+    setMsg(null)
+    try {
+      const sc = currentSchema()
+      const picture = api.current?.picture(`产品本体 · ${view.title}`, `本体结构 ${sc.version} · ${cv.ids.length} 个节点、${edgeCount} 条链接 · 导出于 ${beijing().text}`) ?? null
+      const png = picture ? await svgToPng(picture) : null
+      const r = buildCanvasZip({ state: cv, snap, view: { key: view.key, title: view.title, note: view.note, query: view.query }, picture, png })
+      downloadFile(r.name, r.bytes, 'application/zip')
+      setMsg({ tone: 'ok', text: `已导出 ${r.name}：${r.nodes} 个节点（拖动后钉住 ${r.pinned} 个，已展开 ${r.expanded} 个）、${r.links} 条链接，附${r.png ? '画布图片、' : ''}矢量图和节点、链接表格。` })
+    } catch (e) {
+      setMsg({ tone: 'err', text: `导出没有成功：${(e as Error).message}` })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const importCanvas = async () => {
+    const f = await pickFile('.zip,.json,application/zip,application/json')
+    if (!f) return
+    setBusy('import')
+    setMsg(null)
+    try {
+      const r = loadCanvas(readCanvasFile(f.name, f.bytes))
+      const key = layoutKey + 1
+      setPreset({ key, snap: r.snap })
+      setView({ key: `import:${r.view.key}`, title: r.view.title, note: `导入的画布：${f.name}${r.exportedAt ? `，导出于 ${r.exportedAt}` : ''}`, query: r.view.query, nodes: r.state.ids, owner: [...r.state.owner] })
+      setCv(r.state)
+      setSeed(undefined)
+      setLayoutKey(key)
+      setPick(null)
+      const links = edgesAmong(new Set(r.state.ids)).length
+      setMsg({ tone: r.notes.length ? 'warn' : 'ok', text: `已导入画布「${r.view.title}」：${r.nodes} 个节点、${links} 条链接，按导出时的位置、展开状态和缩放显示。本体结构 ${currentSchema().version} 一致。${r.notes.join('')}` })
+      if (window.innerWidth < 1024) {
+        setSheet(false)
+        flash(`已导入画布「${r.view.title}」`)
+      }
+    } catch (e) {
+      setMsg({ tone: 'err', text: `导入失败：${(e as Error).message}。画布保持原样。` })
+    } finally {
+      setBusy(null)
+    }
+  }
+  const tools = <CanvasTools busy={busy} msg={msg} onExport={() => void exportCanvas()} onImport={() => void importCanvas()} />
+
   let inspector: ReactNode
   if (pick?.kind === 'node') {
     const n = NODES[pick.i]
@@ -756,7 +843,7 @@ export default function OntologyPage() {
     inspector =
       n.kind === 'type' ? <TypeInspector n={n} act={act} onGo={go} /> : n.kind === 'action' ? <ActionInspector n={n} act={act} onGo={go} /> : n.kind === 'group' ? <GroupInspector n={n} act={act} onGo={go} /> : <ObjectInspector n={n} act={act} onGo={go} />
   } else if (pick?.kind === 'edge') inspector = <EdgeInspector i={pick.i} onGo={go} />
-  else inspector = <Overview ids={cv.ids} onType={k => show(typeView(k))} />
+  else inspector = <Overview ids={cv.ids} onType={k => show(typeView(k))} tools={tools} />
 
   const searchBox = (
     <div className="relative">
@@ -898,6 +985,17 @@ export default function OntologyPage() {
           <div className="border-b border-line px-4 py-2.5 lg:px-5">
             <div className="flex items-center gap-2 lg:hidden">
               <div className="min-w-0 flex-1">{searchBox}</div>
+              <button
+                type="button"
+                aria-label="当前画布：导出、导入"
+                onClick={() => {
+                  setPick(null)
+                  setSheet(true)
+                }}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-xs text-ink-2 hover:text-ink"
+              >
+                <Layers className="size-3.5 text-accent" /> 画布
+              </button>
               <Link to="/ontology/schema" aria-label="本体结构编辑器" className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-xs text-ink-2 hover:text-ink">
                 <PencilRuler className="size-3.5 text-accent" /> 结构
               </Link>
@@ -918,7 +1016,12 @@ export default function OntologyPage() {
             </p>
           </div>
           <div className="grid-bg relative min-h-0 flex-1">
-            <OntologyCanvas ids={cv.ids} seed={seed} layoutKey={layoutKey} pick={pick} onPick={onPick} onToggle={toggle} expanded={cv.expanded} apiRef={api} />
+            <OntologyCanvas ids={cv.ids} seed={seed} layoutKey={layoutKey} pick={pick} onPick={onPick} onToggle={toggle} expanded={cv.expanded} apiRef={api} preset={preset} />
+            {toast && (
+              <div role="status" className="slide-in pointer-events-none absolute top-3 left-3 max-w-[calc(100%-72px)] rounded-md bg-panel/95 px-3 py-1.5 text-xs text-ok shadow-pop backdrop-blur">
+                {toast}
+              </div>
+            )}
             <div className="absolute top-3 right-3 flex flex-col overflow-hidden rounded-lg border border-line-strong bg-panel/90 shadow-pop backdrop-blur">
               {[
                 { icon: <Plus className="size-4" />, label: '放大', f: () => api.current?.zoom(1.25) },
@@ -945,7 +1048,7 @@ export default function OntologyPage() {
       </div>
 
       {/* 手机：属性面板从底部弹出 */}
-      {sheet && pick && (
+      {sheet && (
         <div className="slide-in fixed inset-x-0 bottom-0 z-40 max-h-[56dvh] overflow-y-auto rounded-t-2xl border-t border-line-strong bg-panel px-5 pt-3 pb-6 shadow-pop lg:hidden">
           <div className="sticky top-0 -mx-5 mb-2 flex justify-end bg-panel px-3 pb-1">
             <button type="button" aria-label="关闭" onClick={() => setSheet(false)} className="grid size-8 place-items-center rounded-md text-ink-3 hover:bg-hover hover:text-ink">

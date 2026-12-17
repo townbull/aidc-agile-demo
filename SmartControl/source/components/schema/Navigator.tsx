@@ -280,8 +280,6 @@ export function Overview({
   savedNow,
   onSave,
   onSaves,
-  onExport,
-  onImport,
   onReport,
 }: {
   onVersions: () => void
@@ -294,8 +292,6 @@ export function Overview({
   savedNow: boolean
   onSave: () => void
   onSaves: () => void
-  onExport: () => void
-  onImport: () => void
   onReport: () => void
 }) {
   const { draft, base, ops, analysis, facts, data, scope, go } = useEditor()
@@ -371,11 +367,9 @@ export function Overview({
           </div>
         </div>
         <div className="rounded-lg border border-line px-4 py-3 md:col-span-2">
-          <div className="text-xs text-ink-3">导出、导入与报告</div>
-          <div className="mt-1 text-xs text-ink-2">「导出画布」把当前画布的全部要素（完整结构、未发布的改动、保存点、检查结果，附 Excel 可打开的要素表格和报告）打成一个 zip，换电脑或交给别人后用「导入画布」恢复。报告可以生成 PDF、Word、网页或 Markdown。</div>
+          <div className="text-xs text-ink-3">报告</div>
+          <div className="mt-1 text-xs text-ink-2">把当前草稿或已发布版本生成 PDF、Word、网页或 Markdown 报告：结构总览、未发布的改动、检查结果、各类型的属性、约束和索引、版本记录。图谱画布的导出、导入在「产品本体」页右栏的「当前画布」里。</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <Btn onClick={onExport}>导出画布（zip）</Btn>
-            <Btn onClick={onImport}>导入画布…</Btn>
             <Btn onClick={onReport}>生成报告…</Btn>
           </div>
         </div>
@@ -387,9 +381,9 @@ export function Overview({
             ['查看、检索', '左边按领域列出对象类型（产品的 100 个子类型按基础属性分组）、链接类型、动作类型；顶上的搜索能找到属性、索引和约束。'],
             ['编辑', '改名称、类型、单位、说明；在属性详情里勾必填、唯一、可选值、数值范围、格式，以及精确查找、文本包含索引；组合唯一和全文索引在类型的「约束」「索引」页加。'],
             ['检查', '每次改动后自动检查：结构冲突、现有数据是否满足新约束、改动会让哪些数据不再输出、业务规则（如匹配规则被前面的条件挡住）。很多问题可以一键修正。'],
-            ['保存与回退', '草稿随时自动暂存在浏览器里。「保存」（Ctrl+S）把草稿另存为保存点，「保存与回退」里可以回退到任一保存点；回退、导入、放弃前的草稿都会自动保存一份。'],
+            ['保存与回退', '草稿随时自动暂存在浏览器里。「保存」（Ctrl+S）把草稿另存为保存点，「保存与回退」里可以回退到任一保存点；回退、放弃、断开前的草稿都会自动保存一份。保存点可以下载，换电脑后「从文件导入」。'],
             ['发布', '右侧「改动」列出相对已发布版本的每一处改动，可逐条撤销。发布时自动定版本号，直接提交到 GitHub 的 aidc-agile 仓库：仓库严格按发布包更新 data/、重建给 AI 用的数据集，发布说明写进那次 git 提交的说明。'],
-            ['导出、导入、报告', '「文件」菜单：导出画布（zip）、导入画布，生成 PDF、Word、网页或 Markdown 报告。「仓库连接」里可以保存多个仓库或分支的连接，测试、切换、清除令牌。'],
+            ['报告与仓库连接', '「文件」菜单生成 PDF、Word、网页或 Markdown 报告，查看版本记录。「仓库连接」里可以保存多个仓库或分支的连接，测试、切换、清除令牌。'],
           ].map(([t, d], i) => (
             <li key={t} className="rounded-lg border border-line px-3 py-2.5">
               <span className="mr-1.5 font-mono text-accent">{i + 1}</span>

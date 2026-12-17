@@ -2,11 +2,11 @@
  * 本体结构编辑器（产品本体 › 结构编辑器）：查看、检索、编辑本体结构（对象类型、属性、链接类型、动作类型、约束、索引），
  * 自动检查冲突和业务逻辑问题，按版本发布到 aidc-agile 仓库的 data/schema/。
  * 草稿只存在这台电脑的浏览器里（按「相对已发布版本的改动」随时自动暂存），发布前不会影响任何数据；
- * 另有保存点（保存与回退）、仓库连接管理、画布导出导入（zip）和报告（PDF、Word、网页、Markdown）。
+ * 另有保存点（保存与回退，保存点可以下载、从文件导入）、仓库连接管理和报告（PDF、Word、网页、Markdown）。
  */
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { ArchiveRestore, ArrowLeft, FileArchive, FileText, FolderOpen, GitBranch, History, Loader2, Redo2, RefreshCw, Save, Undo2, Upload, X } from 'lucide-react'
+import { ArchiveRestore, ArrowLeft, FileText, FolderOpen, GitBranch, History, Loader2, Redo2, RefreshCw, Save, Undo2, X } from 'lucide-react'
 import { TopNav } from '../components/Nav'
 import { cn } from '../components/ui'
 import { Ctx, opKeys, targetKeys, type EditorCtx, type Sel } from '../components/schema/context'
@@ -16,7 +16,7 @@ import { ActionEditor, ConstraintsOverview, IndexesOverview, LinkEditor } from '
 import { ChangesPanel, IssuesPanel } from '../components/schema/Panels'
 import { PublishDialog, VersionsDialog, type Conn, type ConnectInput, type RepoInit } from '../components/schema/Release'
 import { ConnectionsDialog } from '../components/schema/Connections'
-import { ImportDialog, ReportDialog, SaveDialog, SavesDialog, defaultSaveName, type ReportChoice } from '../components/schema/Workspace'
+import { ReportDialog, SaveDialog, SavesDialog, defaultSaveName, type ReportChoice } from '../components/schema/Workspace'
 import { Btn, Menu } from '../components/schema/kit'
 import { applyOps, canonical, compareVersion, describe, diff, normalize, scopeHash, type Op, type Schema, type Scope, type Target } from '../model/schema'
 import { analyze, computeFacts, type DataView } from '../model/schemaCheck'
@@ -24,7 +24,7 @@ import { BUNDLE, BUNDLE_SCHEMA, REPO_DEFAULT, bundleData, repoData, versionFromR
 import { checkRepo, listDir, readText, type GhConf } from '../model/github'
 import { KEYS, clearToken, getToken, loadConns, loadSaves, makeSave, mergeSaves, newConn, opsDigest, readJson, repoConfOf, saveConns, setToken, storeSaves, withSave, type ConnCheck, type ConnRecord, type ConnStore, type SavePoint } from '../model/workspace'
 import { beijing, downloadFile, pickFile, safeName } from '../model/files'
-import { exportCanvas, type CanvasImport, type planImport } from '../model/canvasZip'
+import { SAVE_FORMAT, planImport, readImport } from '../model/draftFile'
 import { buildReport, toHtml, toMarkdown } from '../model/report'
 import { toDocx } from '../model/docx'
 import { toPdf } from '../model/pdf'
@@ -107,7 +107,7 @@ export default function SchemaPage() {
   const [pane, setPane] = useState<Pane>(sel.kind === 'overview' ? 'nav' : 'edit')
   const [side, setSide] = useState<'check' | 'changes'>('check')
   const [drawer, setDrawer] = useState(false)
-  const [dlg, setDlg] = useState<'publish' | 'conns' | 'versions' | 'save' | 'saves' | 'import' | 'report' | null>(null)
+  const [dlg, setDlg] = useState<'publish' | 'conns' | 'versions' | 'save' | 'saves' | 'report' | null>(null)
   const [saveFrom, setSaveFrom] = useState<'saves' | null>(null)
   const [conn, setConn] = useState<Conn | null>(null)
   const [connId, setConnId] = useState<string | null>(null)
@@ -287,7 +287,7 @@ export default function SchemaPage() {
   const renameSave = (id: string, name: string, note: string) => persistSaves(saves.map(x => (x.id === id ? { ...x, name, note } : x)))
   const deleteSave = (id: string) => persistSaves(saves.filter(x => x.id !== id))
   const downloadSave = (sp: SavePoint) =>
-    downloadFile(`保存点-${safeName(sp.name)}-${beijing(new Date(sp.at)).stamp}.json`, JSON.stringify({ format: 'smartcontrol.schema-ops/1', name: sp.name, note: sp.note, savedAt: sp.at, source: sp.source, scope: sp.scope, base: { version: sp.baseVersion, hash: sp.baseHash }, ops: sp.ops }, null, 1) + '\n', 'application/json')
+    downloadFile(`保存点-${safeName(sp.name)}-${beijing(new Date(sp.at)).stamp}.json`, JSON.stringify({ format: SAVE_FORMAT, name: sp.name, note: sp.note, author: sp.author ?? '', savedAt: sp.at, source: sp.source, scope: sp.scope, base: { version: sp.baseVersion, hash: sp.baseHash }, ops: sp.ops }, null, 1) + '\n', 'application/json')
 
   // ------------------------------------------------------------ 仓库连接
   const updConns = useCallback((f: (s: ConnStore) => ConnStore) => {
@@ -418,53 +418,56 @@ export default function SchemaPage() {
     if (rec && token) void connectRec(rec, token, 'quiet')
   }, [connectRec, conns])
 
-  // ------------------------------------------------------------ 导出、导入、报告
+  // ------------------------------------------------------------ 保存点从文件导入、报告
   const dataCounts = { objects: data.objects.length, links: data.links.length }
-  const doExport = () => {
+  /** 保存点文件、发布包、改动列表、结构文件（或以前导出的结构草稿压缩包）：改动严格套用到当前的已发布版本，加成保存点，不改当前草稿。 */
+  const importSaves = async (): Promise<{ ok: boolean; text: string } | null> => {
+    const f = await pickFile('.json,.zip,application/json,application/zip')
+    if (!f) return null
     try {
-      const r = exportCanvas({
-        base,
-        draft,
-        scope,
-        ops,
-        analysis: freshAnalysis(),
-        baseIssueIds: baseIds,
-        dataCounts,
-        source: { kind: conn ? 'repo' : 'public', label: sourceLabel, repo: conn?.fullName, branch: conn?.conf.branch },
-        saves,
-        versions,
-        author: author.trim(),
-        view: sel,
-        hidden: scope === 'public' ? BUNDLE.hidden : null,
-      })
-      downloadFile(r.name, r.bytes, 'application/zip')
-      setBanner({ text: `已导出画布 ${r.name}：完整结构、${ops.length} 处未发布的改动、${saves.length} 个保存点、检查结果，以及要素表格和报告（共 ${r.manifest.files.length + 1} 个文件）。`, tone: 'ok' })
+      const imp = readImport(f.name, f.bytes)
+      let list = saves
+      const done: string[] = []
+      const notes: string[] = []
+      if (imp.ops.length || imp.draft) {
+        try {
+          const plan = planImport(imp, base, scope)
+          notes.push(...plan.notes)
+          if (!plan.ops.length) done.push(`文件里的结构与已发布的 ${base.version} 版相同，没有加入`)
+          else {
+            const sp = makeSave({
+              name: imp.save?.name || `导入：${f.name.replace(/\.(json|zip)$/i, '')}`,
+              note: [imp.save?.note, `从文件 ${f.name} 导入：${imp.note}`].filter(Boolean).join('\n'),
+              author: imp.save?.author || author.trim(),
+              source: imp.save?.source || sourceLabel,
+              scope,
+              baseVersion: base.version,
+              baseHash: curBaseHash,
+              ops: plan.ops,
+              summary: plan.ops.slice(0, 300).map(o => describe(o, base, plan.draft)),
+            })
+            const same = list.find(x => x.digest === sp.digest && x.baseHash === sp.baseHash)
+            if (same) done.push(`这些改动这台电脑上已有保存点「${same.name}」`)
+            else {
+              list = withSave(list, sp)
+              done.push(`加入保存点「${sp.name}」（${plan.ops.length} 处改动）`)
+            }
+          }
+        } catch (e) {
+          if (!imp.saves.length) throw e
+          notes.push(`压缩包里的草稿没有加入：${(e as Error).message}。`)
+        }
+      }
+      if (imp.saves.length) {
+        const m = mergeSaves(list, imp.saves)
+        list = m.list
+        done.push(`导入保存点 ${m.added} 个${imp.saves.length > m.added ? `（${imp.saves.length - m.added} 个这台电脑上已有）` : ''}`)
+      }
+      if (list !== saves && !persistSaves(list)) return { ok: false, text: '浏览器的存储空间满了，没有导入：先删掉一些旧的保存点。' }
+      return { ok: true, text: `${done.join('；')}。${notes.join('')}${list !== saves ? '当前草稿没有变；需要时点「回退到这里」载入。' : ''}` }
     } catch (e) {
-      setBanner({ text: `导出没有成功：${(e as Error).message}`, tone: 'warn' })
+      return { ok: false, text: `没有导入：${(e as Error).message}` }
     }
-  }
-  const doImport = (imp: CanvasImport, plan: ReturnType<typeof planImport> | null, o: { draft: boolean; saves: boolean }) => {
-    let list = saves
-    const done: string[] = []
-    let autoNote = ''
-    if (o.draft && plan) {
-      const before = list
-      list = autoSaved(list, '导入前自动保存', `导入 ${imp.fileName} 之前的草稿`, 'import')
-      if (list !== before) autoNote = '导入前的草稿已自动保存。'
-      replaceDraft(plan.draft)
-      done.push(`草稿换成了导入的内容（${plan.ops.length} 处改动）`)
-      const v = imp.view as Sel | null
-      const ok = v && ((v.kind === 'type' && plan.draft.objectTypes.some(t => t.key === v.key)) || (v.kind === 'link' && plan.draft.linkTypes.some(t => t.key === v.key)) || (v.kind === 'action' && plan.draft.actionTypes.some(t => t.key === v.key)) || v.kind === 'overview' || v.kind === 'constraints' || v.kind === 'indexes')
-      if (ok) go(v)
-    }
-    if (o.saves) {
-      const m = mergeSaves(list, imp.saves)
-      list = m.list
-      done.push(`导入保存点 ${m.added} 个${imp.saves.length > m.added ? `（${imp.saves.length - m.added} 个这台电脑上已有）` : ''}`)
-    }
-    if (list !== saves) persistSaves(list)
-    setDlg(null)
-    setBanner({ text: `已导入 ${imp.fileName}：${done.join('，')}。${plan?.notes.join('') ?? ''}${autoNote}${o.draft ? '按 Ctrl+Z 可以撤销导入。' : ''}`, tone: plan?.notes.length ? 'warn' : 'ok' })
   }
   const makeReport = async (c: ReportChoice): Promise<string> => {
     const doc = buildReport({
@@ -533,9 +536,6 @@ export default function SchemaPage() {
   const activeRec = conns.list.find(r => r.id === (connId ?? conns.active)) ?? conns.list[0]
   const repoInit: RepoInit = activeRec ? { owner: activeRec.owner, repo: activeRec.repo, branch: activeRec.branch, remember: activeRec.remember } : { owner: REPO_DEFAULT.owner, repo: REPO_DEFAULT.repo, branch: REPO_DEFAULT.branch, remember: true }
   const fileMenu = [
-    { label: '导出画布（zip）', hint: '全部要素、未发布的改动、保存点、检查结果，附要素表格和报告', icon: <FileArchive className="size-3.5" />, onClick: doExport },
-    { label: '导入画布…', hint: '恢复导出的草稿和保存点；也接受发布包、改动列表、结构文件', icon: <Upload className="size-3.5" />, onClick: () => setDlg('import') },
-    'sep' as const,
     { label: '生成报告…', hint: 'PDF、Word、网页或 Markdown', icon: <FileText className="size-3.5" />, onClick: () => setDlg('report') },
     { label: '版本记录', hint: '已发布的版本和每次的改动', icon: <History className="size-3.5" />, onClick: () => setDlg('versions') },
   ]
@@ -559,8 +559,6 @@ export default function SchemaPage() {
         savedNow={!!savedId}
         onSave={() => openSave()}
         onSaves={() => setDlg('saves')}
-        onExport={doExport}
-        onImport={() => setDlg('import')}
         onReport={() => setDlg('report')}
       />
     )
@@ -625,7 +623,7 @@ export default function SchemaPage() {
                   <FolderOpen className="size-3.5" /> <span className="hidden sm:inline">文件</span>
                 </>
               }
-              title="导出、导入画布，生成报告"
+              title="生成报告，查看版本记录"
               items={fileMenu}
             />
             {conn && (
@@ -765,11 +763,11 @@ export default function SchemaPage() {
             onRename={renameSave}
             onDelete={deleteSave}
             onDownload={downloadSave}
+            onImport={importSaves}
             onDiscard={discard}
             onClose={() => setDlg(null)}
           />
         )}
-        {dlg === 'import' && <ImportDialog base={base} scope={scope} opsCount={ops.length} onPick={() => pickFile('.zip,.json,application/zip,application/json')} onImport={doImport} onClose={() => setDlg(null)} />}
         {dlg === 'report' && <ReportDialog defaultTitle={`${draft.title}结构报告`} author={author} baseVersion={base.version} opsCount={ops.length} analysisFor={sub => (sub === 'draft' ? analysis : baseAnalysis)} onMake={makeReport} onClose={() => setDlg(null)} />}
       </div>
     </Ctx.Provider>

@@ -1,11 +1,10 @@
-/** 保存与回退（未发布的编辑结果）、导入画布、生成报告。 */
-import { useMemo, useState } from 'react'
-import { ArchiveRestore, ChevronDown, ChevronRight, Download, FileArchive, FileCode2, FileText, FileType2, Globe, Loader2, Pencil, RotateCcw, Save, Trash2, Upload } from 'lucide-react'
+/** 保存与回退（未发布的编辑结果；保存点可以下载，也可以从文件导入）、生成报告。 */
+import { useState } from 'react'
+import { ArchiveRestore, ChevronDown, ChevronRight, Download, FileCode2, FileText, FileType2, Globe, Loader2, Pencil, RotateCcw, Save, Trash2, Upload } from 'lucide-react'
 import { cn } from '../ui'
 import { describe, type Op, type Schema, type Scope } from '../../model/schema'
 import type { Analysis } from '../../model/schemaCheck'
 import { timeText } from '../../model/files'
-import { planImport, readImport, type CanvasImport } from '../../model/canvasZip'
 import { DETAIL_ZH, SECTION_ZH, type DetailScope, type ReportSection } from '../../model/report'
 import type { SavePoint } from '../../model/workspace'
 import { Btn, Check2, Empty, Field, Modal, Select, Tag, Text } from './kit'
@@ -77,6 +76,7 @@ export function SavesDialog({
   onRename,
   onDelete,
   onDownload,
+  onImport,
   onDiscard,
   onClose,
 }: {
@@ -91,6 +91,8 @@ export function SavesDialog({
   onRename: (id: string, name: string, note: string) => void
   onDelete: (id: string) => void
   onDownload: (sp: SavePoint) => void
+  /** 选一个文件，把其中的改动加成保存点；返回给用户看的结果（取消时为 null） */
+  onImport: () => Promise<{ ok: boolean; text: string } | null>
   onDiscard: () => void
   onClose: () => void
 }) {
@@ -99,12 +101,26 @@ export function SavesDialog({
   const [confirm, setConfirm] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [errs, setErrs] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null)
+  const importFile = async () => {
+    setBusy(true)
+    try {
+      const r = await onImport()
+      if (r) {
+        setRes(r)
+        if (r.ok) setFilter('all')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
   const list = saves.filter(s => filter === 'all' || (filter === 'auto' ? !!s.auto : !s.auto))
   return (
     <Modal wide title="保存与回退" onClose={onClose} footer={<Btn onClick={onClose}>关闭</Btn>}>
       <div className="space-y-4 text-xs leading-relaxed text-ink-2">
         <p>
-          草稿随时自动暂存在这台电脑的浏览器里，关掉页面也不会丢。「保存」把当前草稿另存为一个<span className="text-ink">保存点</span>；需要时可以回退到任一保存点，回退前的草稿会自动保存，随时能回来。保存点只存在这台电脑上，换电脑请用「文件 › 导出画布」。
+          草稿随时自动暂存在这台电脑的浏览器里，关掉页面也不会丢。「保存」把当前草稿另存为一个<span className="text-ink">保存点</span>；需要时可以回退到任一保存点，回退前的草稿会自动保存，随时能回来。保存点只存在这台电脑的浏览器里：换电脑时先「下载」保存点，再在另一台电脑上「从文件导入」。
         </p>
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2.5">
           <span className="w-full min-w-0 sm:w-auto sm:flex-1">
@@ -118,7 +134,7 @@ export function SavesDialog({
             <RotateCcw className="size-3.5" /> 回退到已发布版本
           </Btn>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {(
             [
               ['all', `全部 ${saves.length}`],
@@ -130,7 +146,11 @@ export function SavesDialog({
               {l}
             </button>
           ))}
+          <Btn tone="ghost" className="ml-auto" disabled={busy} onClick={() => void importFile()} title="选保存点文件（「下载」得到的 JSON）、发布包、改动列表或结构文件，加成一个保存点；不改当前草稿">
+            {busy ? <Loader2 className="spin size-3.5" /> : <Upload className="size-3.5" />} 从文件导入…
+          </Btn>
         </div>
+        {res && <p className={cn('rounded-md px-2.5 py-2', res.ok ? 'bg-ok/10 text-ok' : 'bg-danger/10 text-danger')}>{res.text}</p>}
         {!list.length ? (
           <Empty>{saves.length ? '这个筛选下没有保存点' : '还没有保存点。改了结构以后点「保存」，就能在这里回退。'}</Empty>
         ) : (
@@ -188,7 +208,7 @@ export function SavesDialog({
                             <Btn tone="ghost" onClick={() => setRenaming(sp.id)}>
                               <Pencil className="size-3.5" /> 改名
                             </Btn>
-                            <Btn tone="ghost" onClick={() => onDownload(sp)} title="下载这个保存点（JSON，可在「导入画布」里导入）">
+                            <Btn tone="ghost" onClick={() => onDownload(sp)} title="下载这个保存点（JSON）：在别的电脑上用「从文件导入」加回来">
                               <Download className="size-3.5" /> 下载
                             </Btn>
                             <Btn tone="ghost" onClick={() => onDelete(sp.id)} className="ml-auto hover:text-danger">
@@ -235,126 +255,6 @@ function RenameForm({ sp, onDone, onCancel }: { sp: SavePoint; onDone: (name: st
         <Btn onClick={onCancel}>取消</Btn>
       </div>
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------------- 导入
-const KIND_ZH: Record<CanvasImport['kind'], string> = { canvas: '画布压缩包', release: '发布包', ops: '改动列表', schema: '结构文件' }
-
-export function ImportDialog({
-  base,
-  scope,
-  opsCount,
-  onPick,
-  onImport,
-  onClose,
-}: {
-  base: Schema
-  scope: Scope
-  opsCount: number
-  onPick: () => Promise<{ name: string; bytes: Uint8Array } | null>
-  onImport: (imp: CanvasImport, plan: ReturnType<typeof planImport> | null, o: { draft: boolean; saves: boolean }) => void
-  onClose: () => void
-}) {
-  const [imp, setImp] = useState<CanvasImport | null>(null)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [useDraft, setUseDraft] = useState(true)
-  const [useSaves, setUseSaves] = useState(true)
-  const plan = useMemo(() => {
-    if (!imp) return null
-    try {
-      return { ok: planImport(imp, base, scope), err: '' }
-    } catch (e) {
-      return { ok: null, err: (e as Error).message }
-    }
-  }, [imp, base, scope])
-  const choose = async () => {
-    setErr('')
-    const f = await onPick()
-    if (!f) return
-    setBusy(true)
-    try {
-      const r = readImport(f.name, f.bytes)
-      setImp(r)
-      setUseDraft(true)
-      setUseSaves(r.saves.length > 0)
-    } catch (e) {
-      setImp(null)
-      setErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  const draftOk = !!plan?.ok
-  const canImport = !!imp && ((useDraft && draftOk) || (useSaves && imp.saves.length > 0))
-  const changes = plan?.ok ? plan.ok.ops.map(o => describe(o, base, plan.ok!.draft)) : []
-  return (
-    <Modal
-      wide
-      title="导入画布"
-      onClose={onClose}
-      footer={
-        <>
-          <Btn onClick={onClose}>取消</Btn>
-          <Btn tone="primary" disabled={!canImport} onClick={() => imp && onImport(imp, useDraft && plan?.ok ? plan.ok : null, { draft: useDraft && draftOk, saves: useSaves && imp.saves.length > 0 })}>
-            <Upload className="size-3.5" /> 导入
-          </Btn>
-        </>
-      }
-    >
-      <div className="space-y-4 text-xs leading-relaxed text-ink-2">
-        <p>选「文件 › 导出画布」得到的 zip，恢复其中的草稿（全部要素和未发布的改动）和保存点。也可以选发布包、「下载原来的改动」得到的改动列表，或完整的结构文件（JSON）。</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Btn onClick={() => void choose()} disabled={busy}>
-            {busy ? <Loader2 className="spin size-3.5" /> : <FileArchive className="size-3.5" />} {imp ? '换一个文件…' : '选择文件…'}
-          </Btn>
-          {imp && <span className="font-mono text-[11px] text-ink">{imp.fileName}</span>}
-          {err && <span className="text-danger">{err}</span>}
-        </div>
-        {imp && (
-          <>
-            <div className="rounded-lg border border-line px-3 py-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Tag tone="accent">{KIND_ZH[imp.kind]}</Tag>
-                <span className="text-ink">{imp.note}</span>
-              </div>
-              <div className="mt-1 text-[11px] text-ink-3">
-                {imp.baseVersion ? `基于 ${imp.baseVersion} 版` : '没有记录基于哪个版本'}
-                {imp.scope ? `（${imp.scope === 'full' ? '完整结构' : '公开部分'}）` : ''} · 当前编辑器是 {base.version} 版（{scope === 'full' ? '完整结构' : '公开部分'}）
-                {imp.manifest && ` · 导出时 ${imp.manifest.draft.changes} 处改动、${imp.manifest.counts.saves ?? 0} 个保存点`}
-              </div>
-              {imp.warnings.map((w, i) => (
-                <p key={i} className="mt-1 text-warn">
-                  {w}
-                </p>
-              ))}
-            </div>
-            <div className="space-y-2">
-              <div>
-                <Check2 on={useDraft && draftOk} disabled={!draftOk} onChange={setUseDraft} label={<span>用导入的草稿替换当前草稿{opsCount ? `（当前 ${opsCount} 处改动会先自动保存）` : ''}</span>} />
-                {plan?.err ? (
-                  <p className="ml-6 text-danger">{plan.err}</p>
-                ) : plan?.ok ? (
-                  <div className="ml-6">
-                    {plan.ok.notes.map((n, i) => (
-                      <p key={i} className="text-warn">
-                        {n}
-                      </p>
-                    ))}
-                    <p className="text-ink-3">导入后草稿有 {plan.ok.ops.length} 处改动：</p>
-                    <ul className="thin-scroll mt-1 max-h-36 space-y-0.5 overflow-y-auto rounded-md border border-line px-2.5 py-1.5 text-[11px]">
-                      {changes.length ? changes.slice(0, 200).map((c, i) => <li key={i}>· {c}</li>) : <li className="text-ink-3">（与已发布版本相同）</li>}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-              <Check2 on={useSaves && imp.saves.length > 0} disabled={!imp.saves.length} onChange={setUseSaves} label={`导入保存点（${imp.saves.length} 个；这台电脑上已有的不会重复）`} />
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
   )
 }
 
