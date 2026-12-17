@@ -76,6 +76,78 @@ export async function listDir(conf: GhConf, path: string): Promise<string[]> {
   return Array.isArray(j) ? j.filter(x => x.type === 'file').map(x => x.name) : []
 }
 
+/** 文件是否存在、多大（不下载内容）；不存在时返回 null。 */
+export async function statFile(conf: GhConf, path: string): Promise<{ size: number } | null> {
+  const r = await call(conf, `/repos/${enc(conf.owner)}/${enc(conf.repo)}/contents/${enc(path)}?ref=${encodeURIComponent(conf.branch)}`)
+  if (r.status === 404) return null
+  const j = (await r.json()) as { type?: string; size?: number } | unknown[]
+  if (Array.isArray(j) || j.type !== 'file') return null
+  return { size: j.size ?? 0 }
+}
+
+/** 仓库的分支名（最多 100 个）。 */
+export async function listBranches(conf: GhConf): Promise<string[]> {
+  const r = await call(conf, `/repos/${enc(conf.owner)}/${enc(conf.repo)}/branches?per_page=100`)
+  if (r.status === 404) throw new GhError(404, `找不到仓库 ${conf.owner}/${conf.repo}（令牌可能没有授权这个仓库）`)
+  const j = (await r.json()) as { name: string }[]
+  return Array.isArray(j) ? j.map(b => b.name) : []
+}
+
+export async function branchExists(conf: GhConf): Promise<boolean> {
+  const r = await call(conf, `/repos/${enc(conf.owner)}/${enc(conf.repo)}/branches/${conf.branch.split('/').map(encodeURIComponent).join('/')}`)
+  return r.status !== 404
+}
+
+export type ProbeItem = { label: string; ok: boolean | null; detail: string }
+type ProbePaths = { schema: string; ontology: string; releases: string; inbox: string; workflow: string }
+
+/** 测试连接：令牌、仓库、权限、分支、结构文件、数据、发布记录、自动流程，逐项给出结果。 */
+export async function probe(conf: GhConf, p: ProbePaths): Promise<{ items: ProbeItem[]; ok: boolean; push?: boolean; private?: boolean; version?: string }> {
+  const items: ProbeItem[] = []
+  let info: Awaited<ReturnType<typeof checkRepo>>
+  try {
+    info = await checkRepo(conf)
+  } catch (e) {
+    items.push({ label: '令牌和仓库', ok: false, detail: (e as Error).message })
+    return { items, ok: false }
+  }
+  items.push({ label: '令牌和仓库', ok: true, detail: `能访问 ${info.fullName}（${info.private ? '私有' : '公开'}仓库）` })
+  items.push({ label: '权限', ok: info.push ? true : null, detail: info.push ? '读写：可以一键发布' : '只读：能读结构、做检查，不能一键发布（可下载发布包）' })
+  let version: string | undefined
+  try {
+    if (!(await branchExists(conf))) {
+      items.push({ label: '分支', ok: false, detail: `仓库里没有分支 ${conf.branch}` })
+      return { items, ok: false, push: info.push, private: info.private }
+    }
+    items.push({ label: '分支', ok: true, detail: conf.branch })
+    const txt = await readText(conf, p.schema)
+    if (!txt) items.push({ label: '本体结构', ok: false, detail: `找不到 ${p.schema}` })
+    else {
+      try {
+        const j = JSON.parse(txt) as { version?: string; title?: string }
+        version = j.version
+        items.push({ label: '本体结构', ok: true, detail: `${p.schema}：${j.title ?? ''} ${j.version ?? '（没有版本号）'}` })
+      } catch {
+        items.push({ label: '本体结构', ok: false, detail: `${p.schema} 不是有效的 JSON` })
+      }
+    }
+    const data = await statFile(conf, p.ontology)
+    items.push(data ? { label: '数据', ok: true, detail: `${p.ontology}（${(data.size / 1048576).toFixed(1)} MB）` } : { label: '数据', ok: null, detail: `没有 ${p.ontology}：自动检查只能用演示自带的数据` })
+    const rel = await listDir(conf, p.releases)
+    items.push({ label: '发布记录', ok: rel.length ? true : null, detail: rel.length ? `${p.releases}：${rel.filter(n => n.endsWith('.json')).length} 个版本` : `${p.releases} 里还没有发布记录` })
+    const wf = await statFile(conf, `.github/workflows/${p.workflow}`)
+    items.push(
+      wf
+        ? { label: '自动流程', ok: true, detail: `.github/workflows/${p.workflow}：发布包提交到 ${p.inbox}/ 后由它应用` }
+        : { label: '自动流程', ok: null, detail: `没有 .github/workflows/${p.workflow}：一键发布后不会有人处理发布包，请改用「下载发布包」` },
+    )
+  } catch (e) {
+    items.push({ label: '读取', ok: false, detail: (e as Error).message })
+    return { items, ok: false, push: info.push, private: info.private, version }
+  }
+  return { items, ok: items.every(i => i.ok !== false), push: info.push, private: info.private, version }
+}
+
 function base64(text: string): string {
   const bytes = new TextEncoder().encode(text)
   let bin = ''

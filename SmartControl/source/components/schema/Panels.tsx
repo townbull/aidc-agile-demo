@@ -1,6 +1,6 @@
 /** 右侧面板：自动检查的结果、相对已发布版本的改动。 */
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Crosshair, RotateCcw, Undo2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Crosshair, RotateCcw, Save, Undo2 } from 'lucide-react'
 import { cn } from '../ui'
 import { BUMP_ZH, bumpOf, describe, nextVersion, type Op, type Target } from '../../model/schema'
 import type { Cat, Issue, Level } from '../../model/schemaCheck'
@@ -121,7 +121,7 @@ export function IssuesPanel() {
 
 const OP_KIND: Record<string, string> = { add: '新增', remove: '删除', set: '修改' }
 
-export function ChangesPanel({ onPublish, onDiscard }: { onPublish: () => void; onDiscard: () => void }) {
+export function ChangesPanel({ onPublish, onDiscard, onSave, saved }: { onPublish: () => void; onDiscard: () => void; onSave: () => void; saved: boolean }) {
   const { base, draft, ops, edit, go, analysis } = useEditor()
   const bump = useMemo(() => bumpOf(ops, draft), [ops, draft])
   const groups = useMemo(() => {
@@ -163,7 +163,10 @@ export function ChangesPanel({ onPublish, onDiscard }: { onPublish: () => void; 
           <Btn tone="primary" disabled={!ops.length} onClick={onPublish}>
             发布…
           </Btn>
-          <Btn disabled={!ops.length} onClick={onDiscard}>
+          <Btn disabled={!ops.length} onClick={onSave} title="把当前草稿另存为保存点（Ctrl+S）">
+            <Save className="size-3.5" /> {saved ? '已保存' : '保存…'}
+          </Btn>
+          <Btn disabled={!ops.length} onClick={onDiscard} title="回到已发布版本；放弃前的草稿会自动保存，可在「保存与回退」里找回">
             <RotateCcw className="size-3.5" /> 放弃全部改动
           </Btn>
           {analysis.blocking > 0 && <span className="self-center text-[11px] text-danger">有 {analysis.blocking} 个错误，修正后才能发布</span>}

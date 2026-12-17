@@ -6,6 +6,8 @@ import { CONSTRAINT_KINDS, INDEX_KINDS, typeMap, type ObjectType } from '../../m
 import { useEditor, type Sel } from './context'
 import { Btn, Marks, Tag } from './kit'
 import { NewActionDialog, NewLinkDialog, NewTypeDialog } from './Dialogs'
+import { timeText } from '../../model/files'
+import type { SavePoint } from '../../model/workspace'
 
 type Hit = { sel: Sel; label: string; sub: string; kind: string }
 
@@ -267,7 +269,35 @@ export function Navigator({ onPick }: { onPick?: () => void }) {
   )
 }
 
-export function Overview({ onVersions, onRepo, onPublish, connected }: { onVersions: () => void; onRepo: () => void; onPublish: () => void; connected: boolean }) {
+export function Overview({
+  onVersions,
+  onRepo,
+  onPublish,
+  connected,
+  connName,
+  savesCount,
+  lastSave,
+  savedNow,
+  onSave,
+  onSaves,
+  onExport,
+  onImport,
+  onReport,
+}: {
+  onVersions: () => void
+  onRepo: () => void
+  onPublish: () => void
+  connected: boolean
+  connName: string
+  savesCount: number
+  lastSave: SavePoint | null
+  savedNow: boolean
+  onSave: () => void
+  onSaves: () => void
+  onExport: () => void
+  onImport: () => void
+  onReport: () => void
+}) {
   const { draft, base, ops, analysis, facts, data, scope, go } = useEditor()
   const props = draft.objectTypes.reduce((a, t) => a + t.properties.length, 0)
   const counts = { error: 0, warning: 0, info: 0 }
@@ -320,10 +350,33 @@ export function Overview({ onVersions, onRepo, onPublish, connected }: { onVersi
         </div>
         <div className="rounded-lg border border-line px-4 py-3">
           <div className="text-xs text-ink-3">数据来源</div>
-          <div className="mt-1 text-sm text-ink">{scope === 'full' ? '已连接仓库（完整结构）' : '公开演示（公开部分）'}</div>
-          <div className="mt-1 text-xs text-ink-2">{scope === 'full' ? '读取的是仓库里的最新结构和数据。' : '不公开的类型、属性不显示；连接仓库（发布时也可以在发布窗口里连接）后可以编辑全部，并一键发布到 GitHub。'}</div>
+          <div className="mt-1 text-sm break-all text-ink">{scope === 'full' ? connName || '已连接仓库（完整结构）' : '公开演示（公开部分）'}</div>
+          <div className="mt-1 text-xs text-ink-2">{scope === 'full' ? '读取的是仓库里的最新结构和数据（完整结构）。可以保存多个连接，随时切换。' : '不公开的类型、属性不显示；连接仓库（发布时也可以在发布窗口里连接）后可以编辑全部，并一键发布到 GitHub。'}</div>
           <div className="mt-2">
-            <Btn onClick={onRepo}>{connected ? '仓库连接' : '连接仓库'}</Btn>
+            <Btn onClick={onRepo}>{connected ? '仓库连接管理' : '连接仓库'}</Btn>
+          </div>
+        </div>
+        <div className="rounded-lg border border-line px-4 py-3">
+          <div className="text-xs text-ink-3">保存与回退</div>
+          <div className="mt-1 text-sm text-ink">{savesCount ? `${savesCount} 个保存点` : '还没有保存点'}</div>
+          <div className="mt-1 text-xs text-ink-2">
+            {ops.length ? (savedNow ? '当前草稿已保存。' : '当前草稿还没存成保存点（已自动暂存在浏览器里）。') : '草稿没有改动。'}
+            {lastSave && ` 最近一次：「${lastSave.name}」，${timeText(lastSave.at)}。`}
+          </div>
+          <div className="mt-2 flex gap-1.5">
+            <Btn tone="primary" disabled={!ops.length} onClick={onSave}>
+              保存…
+            </Btn>
+            <Btn onClick={onSaves}>回退…</Btn>
+          </div>
+        </div>
+        <div className="rounded-lg border border-line px-4 py-3 md:col-span-2">
+          <div className="text-xs text-ink-3">导出、导入与报告</div>
+          <div className="mt-1 text-xs text-ink-2">「导出画布」把当前画布的全部要素（完整结构、未发布的改动、保存点、检查结果，附 Excel 可打开的要素表格和报告）打成一个 zip，换电脑或交给别人后用「导入画布」恢复。报告可以生成 PDF、Word、网页或 Markdown。</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Btn onClick={onExport}>导出画布（zip）</Btn>
+            <Btn onClick={onImport}>导入画布…</Btn>
+            <Btn onClick={onReport}>生成报告…</Btn>
           </div>
         </div>
       </div>
@@ -334,7 +387,9 @@ export function Overview({ onVersions, onRepo, onPublish, connected }: { onVersi
             ['查看、检索', '左边按领域列出对象类型（产品的 100 个子类型按基础属性分组）、链接类型、动作类型；顶上的搜索能找到属性、索引和约束。'],
             ['编辑', '改名称、类型、单位、说明；在属性详情里勾必填、唯一、可选值、数值范围、格式，以及精确查找、文本包含索引；组合唯一和全文索引在类型的「约束」「索引」页加。'],
             ['检查', '每次改动后自动检查：结构冲突、现有数据是否满足新约束、改动会让哪些数据不再输出、业务规则（如匹配规则被前面的条件挡住）。很多问题可以一键修正。'],
+            ['保存与回退', '草稿随时自动暂存在浏览器里。「保存」（Ctrl+S）把草稿另存为保存点，「保存与回退」里可以回退到任一保存点；回退、导入、放弃前的草稿都会自动保存一份。'],
             ['发布', '右侧「改动」列出相对已发布版本的每一处改动，可逐条撤销。发布时自动定版本号，直接提交到 GitHub 的 aidc-agile 仓库：仓库严格按发布包更新 data/、重建给 AI 用的数据集，发布说明写进那次 git 提交的说明。'],
+            ['导出、导入、报告', '「文件」菜单：导出画布（zip）、导入画布，生成 PDF、Word、网页或 Markdown 报告。「仓库连接」里可以保存多个仓库或分支的连接，测试、切换、清除令牌。'],
           ].map(([t, d], i) => (
             <li key={t} className="rounded-lg border border-line px-3 py-2.5">
               <span className="mr-1.5 font-mono text-accent">{i + 1}</span>

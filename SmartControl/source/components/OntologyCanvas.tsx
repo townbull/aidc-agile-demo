@@ -483,7 +483,7 @@ export function OntologyCanvas({
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden">
-      <svg ref={svg} width={size.w} height={size.h} className="block touch-none select-none" role="img" aria-label={`产品认知本体：${ids.length} 个节点，${edges.length} 条链接`}>
+      <svg ref={svg} width={size.w} height={size.h} className="block touch-none select-none" role="img" aria-label={`产品本体：${ids.length} 个节点，${edges.length} 条链接`}>
         <defs>
           <marker id="onto-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,1 L10,5 L0,9 z" fill={EDGE_C} />

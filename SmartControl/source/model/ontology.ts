@@ -1,5 +1,5 @@
 /**
- * 智控产品认知本体：数据来自 aidc-agile 仓库 data/ontology（由 data/scripts/export_demo_ontology.py 导出成 ontology-data.json）。
+ * 智控产品本体：数据来自 aidc-agile 仓库 data/ontology（由 data/scripts/export_demo_ontology.py 导出成 ontology-data.json）。
  * 这里只做索引、配色、层级（双击展开/收起的下层节点）、预设视图、搜索和「匹配柜体尺寸」试算；本体内容一律以导出文件为准。
  *
  * 画布上的节点有四种：

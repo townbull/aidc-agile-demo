@@ -257,7 +257,7 @@ export default function HomePage() {
 
             <Link to="/ontology" className="group mt-8 block rounded-xl border border-line bg-panel p-4 shadow-edge transition-colors hover:border-accent/40 sm:p-5">
               <div className="flex items-center justify-between">
-                <Label>产品认知本体</Label>
+                <Label>产品本体</Label>
                 <ArrowUpRight className="size-4 text-ink-3 transition-colors group-hover:text-accent" />
               </div>
               <p className="mt-2 text-sm text-ink">按对象、属性、链接、动作组织智控产品：产品线、柜体、清单模板、HICS 产品、选型规则和报价区间</p>

@@ -765,7 +765,7 @@ export default function OntologyPage() {
         value={q}
         onChange={e => setQ(e.target.value)}
         placeholder="搜索对象、型号、规则、动作…"
-        aria-label="搜索产品认知本体"
+        aria-label="搜索产品本体"
         className="h-8 w-full rounded-md border border-line-strong bg-sunken pr-7 pl-8 text-xs text-ink placeholder:text-ink-3 focus:border-accent/60 focus:outline-none"
       />
       {q && (
@@ -808,7 +808,7 @@ export default function OntologyPage() {
         <aside className="thin-scroll hidden w-[280px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-line px-4 py-5 lg:flex">
           <div>
             <Label>Product Ontology</Label>
-            <h1 className="mt-1.5 text-lg font-medium text-ink">产品认知本体</h1>
+            <h1 className="mt-1.5 text-lg font-medium text-ink">产品本体</h1>
             <p className="num mt-1 text-xs leading-relaxed text-ink-3">
               对象类型 {TOP_TYPES.length}（产品子类型 {SUBTYPES.length}）· 链接类型 {LINKS.length} · 动作 {ACTIONS.length}
               <br />

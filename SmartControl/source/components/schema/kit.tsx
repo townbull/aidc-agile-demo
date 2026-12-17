@@ -282,6 +282,71 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
   )
 }
 
+export type MenuItem = { label: string; hint?: string; icon?: ReactNode; onClick: () => void; disabled?: boolean } | 'sep'
+
+/** 下拉菜单：按按钮的位置定位（手机上也不会超出屏幕），点外面、按 Esc 或窗口变化时关闭。 */
+export function Menu({ label, items, title, className }: { label: ReactNode; items: MenuItem[]; title?: string; className?: string }) {
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const open = !!pos
+  const toggle = () => {
+    if (pos || !box.current) return setPos(null)
+    const r = box.current.getBoundingClientRect()
+    const vw = window.innerWidth
+    const width = Math.min(280, vw - 24)
+    setPos({ top: r.bottom + 4, left: Math.max(12, Math.min(r.right - width, vw - width - 12)), width })
+  }
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setPos(null)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null)
+    const close = () => setPos(null)
+    document.addEventListener('mousedown', off)
+    document.addEventListener('keydown', esc)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('mousedown', off)
+      document.removeEventListener('keydown', esc)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+  return (
+    <div ref={box} className={cn('relative', className)}>
+      <Btn tone="ghost" onClick={toggle} title={title}>
+        {label}
+        <ChevronDown className={cn('size-3 transition-transform', open && 'rotate-180')} />
+      </Btn>
+      {pos && (
+        <div role="menu" style={{ top: pos.top, left: pos.left, width: pos.width }} className="fixed z-40 rounded-lg border border-line-strong bg-panel p-1 shadow-pop">
+          {items.map((it, i) =>
+            it === 'sep' ? (
+              <div key={i} className="my-1 h-px bg-line" />
+            ) : (
+              <button
+                key={i}
+                type="button"
+                role="menuitem"
+                disabled={it.disabled}
+                onClick={() => {
+                  setPos(null)
+                  it.onClick()
+                }}
+                className="flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                <span className="mt-0.5 grid size-4 shrink-0 place-items-center text-ink-3">{it.icon}</span>
+                <span className="min-w-0">
+                  <span className="block text-xs text-ink">{it.label}</span>
+                  {it.hint && <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-3">{it.hint}</span>}
+                </span>
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Bar({ value, total, className }: { value: number; total: number; className?: string }) {
   const pct = total ? value / total : 0
   return (

@@ -16,7 +16,7 @@ function App() {
       <Route path="/p/:id" element={<ProjectPage />} />
       <Route path="/ontology" element={<OntologyPage />} />
       <Route path="/ontology/schema" element={<SchemaPage />} />
-      {/* 旧地址 #/kg（产品知识图谱）转到产品认知本体 */}
+      {/* 旧地址 #/kg（产品知识图谱）转到产品本体 */}
       <Route path="/kg" element={<Navigate to="/ontology" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -4,10 +4,11 @@ import { CheckCircle2, Download, ExternalLink, GitCommitHorizontal, Loader2, XCi
 import { cn } from '../ui'
 import { BUMPS, BUMP_ZH, RELEASE_FORMAT, applyOps, bumpOf, canonical, describe, nextVersion, scopeHash, type Op, type Schema, type Scope } from '../../model/schema'
 import type { Analysis } from '../../model/schemaCheck'
-import { actionsUrl, createFile, lastCommit, readText, tokenUrl, treeUrl, type CommitInfo, type GhConf } from '../../model/github'
+import { actionsUrl, createFile, lastCommit, readText, treeUrl, type CommitInfo, type GhConf } from '../../model/github'
 import { inboxMessage, noteTitle, releaseMessage } from '../../model/release'
 import type { RepoConf, VersionInfo } from '../../model/schemaData'
 import { Btn, Check2, Field, LevelIcon, Modal, Text } from './kit'
+import { TokenGuide } from './Connections'
 
 export type Conn = { conf: GhConf; repo: RepoConf; push: boolean; fullName: string }
 
@@ -96,22 +97,7 @@ type ConnectForm = ReturnType<typeof useConnectForm>
 function ConnectFields({ form, error, submitLabel, compact }: { form: ConnectForm; error: string; submitLabel?: string; compact?: boolean }) {
   return (
     <div className="space-y-3">
-      <details className="rounded-md border border-line px-3 py-2" open={!compact}>
-        <summary className="cursor-pointer text-ink">怎么生成令牌（第一次需要，约 2 分钟）</summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li>
-            打开{' '}
-            <a href={tokenUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-              GitHub › 新建细粒度令牌
-            </a>
-            （国内访问 github.com 可能要开代理）。
-          </li>
-          <li>名称随意，如「本体结构编辑器」；有效期按需要选。</li>
-          <li>Repository access 选 Only select repositories，选 {form.owner}。</li>
-          <li>Permissions › Repository permissions › Contents 选 Read and write。</li>
-          <li>点 Generate token，把生成的令牌复制到下面。</li>
-        </ol>
-      </details>
+      <TokenGuide repo={form.owner} open={!compact} />
       <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
         <Field label="仓库">
           <Text value={form.owner} onCommit={form.setOwner} mono />
@@ -510,39 +496,6 @@ export function PublishDialog({
           <pre className="thin-scroll mt-2 max-h-60 overflow-auto rounded-md bg-sunken px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-2">{preview}</pre>
           <p className="mt-1.5 text-[11px] leading-relaxed text-ink-3">仓库的自动流程按发布包更新 data/ 后，用这段说明提交（作者是你，末尾另附数据重建的对象数、链接数和约束检查结果）。</p>
         </details>
-      </div>
-    </Modal>
-  )
-}
-
-export function RepoDialog({ conn, initial, onConnect, onDisconnect, onClose, busy, error }: { conn: Conn | null; initial: RepoInit; onConnect: (v: ConnectInput) => void; onDisconnect: () => void; onClose: () => void; busy: boolean; error: string }) {
-  const form = useConnectForm(initial, busy, onConnect)
-  return (
-    <Modal
-      title="连接 aidc-agile 仓库"
-      onClose={onClose}
-      footer={
-        <>
-          {conn && (
-            <Btn tone="danger" onClick={onDisconnect}>
-              断开并清除令牌
-            </Btn>
-          )}
-          <Btn onClick={onClose}>{conn ? '关闭' : '取消'}</Btn>
-          <Btn tone="primary" disabled={!form.ok} onClick={form.go}>
-            {busy && <Loader2 className="spin size-3.5" />} {conn ? '换个令牌重新连接' : '连接'}
-          </Btn>
-        </>
-      }
-    >
-      <div className="space-y-3 text-xs leading-relaxed text-ink-2">
-        {conn && (
-          <p className="rounded-md bg-ok/[0.06] px-3 py-2 text-ok">
-            已连接 {conn.fullName}（{conn.conf.branch}）{conn.push ? '，可以发布' : '，令牌只有读权限'}
-          </p>
-        )}
-        <p>连接后，编辑器读取仓库里完整的本体结构（含公开演示里看不到的部分）和最新数据；发布时把发布包直接提交到仓库，由仓库的自动流程严格按发布包更新 data/，发布说明写进那次提交的说明。</p>
-        <ConnectFields form={form} error={error} compact={!!conn} />
       </div>
     </Modal>
   )
