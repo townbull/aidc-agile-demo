@@ -13,7 +13,7 @@ import { Navigator, Overview } from '../components/schema/Navigator'
 import { TypeEditor } from '../components/schema/TypeEditor'
 import { ActionEditor, ConstraintsOverview, IndexesOverview, LinkEditor } from '../components/schema/Editors'
 import { ChangesPanel, IssuesPanel } from '../components/schema/Panels'
-import { PublishDialog, RepoDialog, VersionsDialog, type Conn } from '../components/schema/Release'
+import { PublishDialog, RepoDialog, VersionsDialog, type Conn, type ConnectInput, type RepoInit } from '../components/schema/Release'
 import { Btn } from '../components/schema/kit'
 import { applyOps, canonical, compareVersion, diff, normalize, scopeHash, type Op, type Schema, type Scope, type Target } from '../model/schema'
 import { analyze, computeFacts, type DataView } from '../model/schemaCheck'
@@ -178,6 +178,10 @@ export default function SchemaPage() {
     return m
   }, [analysis])
 
+  const openPublish = () => {
+    setConnErr('')
+    setDlg('publish')
+  }
   const discard = () => setHist(h => ({ past: [...h.past, h.now].slice(-100), now: base, future: [] }))
   const go = useCallback((s: Sel) => {
     setSel(s)
@@ -216,8 +220,10 @@ export default function SchemaPage() {
   }
 
   // ------------------------------------------------------------ 连接仓库
+  // mode：dialog 从「连接仓库」窗口连接，成功后关窗口；inline 从发布窗口里连接，窗口保持打开；quiet 打开页面时自动连接、重新读取
   const connect = useCallback(
-    async (v: { owner: string; repo: string; branch: string; token: string; remember: boolean }, quiet = false) => {
+    async (v: ConnectInput, mode: 'dialog' | 'inline' | 'quiet' = 'dialog'): Promise<boolean> => {
+      const quiet = mode === 'quiet'
       setBusy(true)
       setConnErr('')
       const conf: GhConf = { owner: v.owner, repo: v.repo, branch: v.branch, token: v.token }
@@ -230,7 +236,7 @@ export default function SchemaPage() {
         try {
           next = applyOps(got.full, curOps)
         } catch (e) {
-          throw new Error(`草稿里的改动和仓库最新结构对不上（${(e as Error).message}）。先发布或放弃草稿，再连接。`)
+          throw new Error(`草稿里有改动和仓库里的最新结构冲突（${(e as Error).message}），这些地方在仓库里已被别人改过。请在「改动」里撤销冲突的那几处（或放弃全部改动）后再连接，在最新版本上重新修改。`)
         }
         setBase(got.full)
         setScope('full')
@@ -246,17 +252,19 @@ export default function SchemaPage() {
             ? { text: got.stale, tone: 'warn' }
             : { text: `已连接 ${info.fullName}：读取的是仓库里 ${got.full.version} 版的完整结构和数据${info.push ? '，可以一键发布' : '（令牌只有读权限）'}。`, tone: 'ok' },
         )
-        if (!quiet) setDlg(null)
+        if (mode === 'dialog') setDlg(null)
+        return true
       } catch (e) {
         setConnErr((e as Error).message)
         if (quiet) setBanner({ text: `自动连接仓库没有成功：${(e as Error).message}`, tone: 'warn' })
+        return false
       } finally {
         setBusy(false)
       }
     },
     [base, hist.now],
   )
-  const reload = () => conn && connect({ owner: conn.conf.owner, repo: conn.conf.repo, branch: conn.conf.branch, token: conn.conf.token, remember: !!localStorage.getItem(TOKEN_KEY) }, true)
+  const reload = () => conn && connect({ owner: conn.conf.owner, repo: conn.conf.repo, branch: conn.conf.branch, token: conn.conf.token, remember: !!localStorage.getItem(TOKEN_KEY) }, 'quiet')
   const disconnect = () => {
     localStorage.removeItem(TOKEN_KEY)
     sessionStorage.removeItem(TOKEN_KEY)
@@ -281,12 +289,12 @@ export default function SchemaPage() {
     auto.current = true
     const r = readJson<{ owner: string; repo: string; branch: string; remember: boolean }>(localStorage, REPO_KEY)
     const token = localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
-    if (r && token) void connect({ ...r, token }, true)
+    if (r && token) void connect({ ...r, token }, 'quiet')
   }, [connect])
 
   const counts = { error: 0, warning: 0 }
   for (const i of analysis.issues) if (i.level !== 'info') counts[i.level]++
-  const repoInit = readJson<{ owner: string; repo: string; branch: string; remember: boolean }>(localStorage, REPO_KEY) ?? { owner: REPO_DEFAULT.owner, repo: REPO_DEFAULT.repo, branch: REPO_DEFAULT.branch, remember: false }
+  const repoInit: RepoInit = readJson<RepoInit>(localStorage, REPO_KEY) ?? { owner: REPO_DEFAULT.owner, repo: REPO_DEFAULT.repo, branch: REPO_DEFAULT.branch, remember: true }
 
   let main
   if (sel.kind === 'type') main = <TypeEditor key={sel.key} tkey={sel.key} tab={sel.tab} focus={sel.prop} item={sel.item} />
@@ -294,7 +302,7 @@ export default function SchemaPage() {
   else if (sel.kind === 'action') main = <ActionEditor key={sel.key} akey={sel.key} />
   else if (sel.kind === 'constraints') main = <ConstraintsOverview type={sel.type} />
   else if (sel.kind === 'indexes') main = <IndexesOverview />
-  else main = <Overview onVersions={() => setDlg('versions')} onRepo={() => setDlg('repo')} onPublish={() => setDlg('publish')} connected={!!conn} />
+  else main = <Overview onVersions={() => setDlg('versions')} onRepo={() => setDlg('repo')} onPublish={openPublish} connected={!!conn} />
 
   const sidePanel = (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -313,7 +321,7 @@ export default function SchemaPage() {
         ))}
         {stale && <Loader2 className="spin my-auto ml-auto size-3.5 text-ink-3" aria-label="检查中" />}
       </div>
-      {side === 'check' ? <IssuesPanel /> : <ChangesPanel onPublish={() => setDlg('publish')} onDiscard={discard} />}
+      {side === 'check' ? <IssuesPanel /> : <ChangesPanel onPublish={openPublish} onDiscard={discard} />}
     </div>
   )
 
@@ -347,7 +355,7 @@ export default function SchemaPage() {
                 {busy ? <Loader2 className="spin size-3.5" /> : <RefreshCw className="size-3.5" />} <span className="hidden sm:inline">重新读取</span>
               </Btn>
             )}
-            <Btn onClick={() => setDlg('repo')}>{conn ? '仓库连接' : '连接仓库'}</Btn>
+            <Btn onClick={() => { setConnErr(''); setDlg('repo') }}>{conn ? '仓库连接' : '连接仓库'}</Btn>
             <Btn
               tone="line"
               className="hidden lg:inline-flex xl:hidden"
@@ -358,7 +366,7 @@ export default function SchemaPage() {
             >
               检查 <span className={cn('num font-mono', counts.error ? 'text-danger' : 'text-ink-3')}>{counts.error + counts.warning}</span>
             </Btn>
-            <Btn tone="primary" disabled={!ops.length} onClick={() => setDlg('publish')}>
+            <Btn tone="primary" disabled={!ops.length} onClick={openPublish}>
               发布…
             </Btn>
           </div>
@@ -408,7 +416,7 @@ export default function SchemaPage() {
             {main}
           </main>
           {!lg && (pane === 'check' || pane === 'changes') && (
-            <aside className="flex min-h-0 w-full flex-col">{pane === 'changes' ? <ChangesPanel onPublish={() => setDlg('publish')} onDiscard={discard} /> : <IssuesPanel />}</aside>
+            <aside className="flex min-h-0 w-full flex-col">{pane === 'changes' ? <ChangesPanel onPublish={openPublish} onDiscard={discard} /> : <IssuesPanel />}</aside>
           )}
           {xl && <aside className="flex min-h-0 w-[360px] shrink-0 flex-col border-l border-line">{sidePanel}</aside>}
         </div>
@@ -435,6 +443,10 @@ export default function SchemaPage() {
             conn={conn}
             author={author}
             setAuthor={setAuthor}
+            repoInit={repoInit}
+            onConnect={v => connect(v, 'inline')}
+            connBusy={busy}
+            connErr={connErr}
             onClose={() => setDlg(null)}
             onApplied={() => {
               localStorage.removeItem(DRAFT_KEY)

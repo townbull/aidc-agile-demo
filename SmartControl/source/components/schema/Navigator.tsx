@@ -321,7 +321,7 @@ export function Overview({ onVersions, onRepo, onPublish, connected }: { onVersi
         <div className="rounded-lg border border-line px-4 py-3">
           <div className="text-xs text-ink-3">数据来源</div>
           <div className="mt-1 text-sm text-ink">{scope === 'full' ? '已连接仓库（完整结构）' : '公开演示（公开部分）'}</div>
-          <div className="mt-1 text-xs text-ink-2">{scope === 'full' ? '读取的是仓库里的最新结构和数据。' : '不公开的类型、属性不显示；连接仓库后可以编辑全部，并一键发布。'}</div>
+          <div className="mt-1 text-xs text-ink-2">{scope === 'full' ? '读取的是仓库里的最新结构和数据。' : '不公开的类型、属性不显示；连接仓库（发布时也可以在发布窗口里连接）后可以编辑全部，并一键发布到 GitHub。'}</div>
           <div className="mt-2">
             <Btn onClick={onRepo}>{connected ? '仓库连接' : '连接仓库'}</Btn>
           </div>
@@ -334,7 +334,7 @@ export function Overview({ onVersions, onRepo, onPublish, connected }: { onVersi
             ['查看、检索', '左边按领域列出对象类型（产品的 100 个子类型按基础属性分组）、链接类型、动作类型；顶上的搜索能找到属性、索引和约束。'],
             ['编辑', '改名称、类型、单位、说明；在属性详情里勾必填、唯一、可选值、数值范围、格式，以及精确查找、文本包含索引；组合唯一和全文索引在类型的「约束」「索引」页加。'],
             ['检查', '每次改动后自动检查：结构冲突、现有数据是否满足新约束、改动会让哪些数据不再输出、业务规则（如匹配规则被前面的条件挡住）。很多问题可以一键修正。'],
-            ['发布', '右侧「改动」列出相对已发布版本的每一处改动，可逐条撤销。发布时自动定版本号，仓库严格按发布包更新 data/，并重建给 AI 用的数据集。'],
+            ['发布', '右侧「改动」列出相对已发布版本的每一处改动，可逐条撤销。发布时自动定版本号，直接提交到 GitHub 的 aidc-agile 仓库：仓库严格按发布包更新 data/、重建给 AI 用的数据集，发布说明写进那次 git 提交的说明。'],
           ].map(([t, d], i) => (
             <li key={t} className="rounded-lg border border-line px-3 py-2.5">
               <span className="mr-1.5 font-mono text-accent">{i + 1}</span>

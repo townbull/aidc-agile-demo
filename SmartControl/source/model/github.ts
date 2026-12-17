@@ -93,5 +93,18 @@ export async function createFile(conf: GhConf, path: string, text: string, messa
   return { commit: j.commit.sha, url: j.commit.html_url }
 }
 
+export type CommitInfo = { sha: string; url: string; title: string; author: string }
+
+/** 最近一次改动 path 的提交（用来找出仓库自动流程更新 data/ 的那次提交）；找不到时返回 null。 */
+export async function lastCommit(conf: GhConf, path: string): Promise<CommitInfo | null> {
+  const r = await call(conf, `/repos/${enc(conf.owner)}/${enc(conf.repo)}/commits?path=${encodeURIComponent(path)}&sha=${encodeURIComponent(conf.branch)}&per_page=1`)
+  if (r.status === 404) return null
+  const j = (await r.json()) as { sha: string; html_url: string; commit: { message: string; author?: { name?: string } } }[]
+  const c = Array.isArray(j) ? j[0] : undefined
+  return c ? { sha: c.sha, url: c.html_url, title: c.commit.message.split('\n')[0], author: c.commit.author?.name ?? '' } : null
+}
+
 export const actionsUrl = (conf: { owner: string; repo: string }, workflow: string) => `https://github.com/${conf.owner}/${conf.repo}/actions/workflows/${workflow}`
+/** 仓库里某个文件夹或文件的网页地址。 */
+export const treeUrl = (conf: { owner: string; repo: string; branch: string }, path: string, file = false) => `https://github.com/${conf.owner}/${conf.repo}/${file ? 'blob' : 'tree'}/${conf.branch.split('/').map(encodeURIComponent).join('/')}/${path.split('/').map(encodeURIComponent).join('/')}`
 export const tokenUrl = 'https://github.com/settings/personal-access-tokens/new'
