@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>页面不存在 · 敏捷体系演示</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%230d1013'/%3E%3Crect%20x='7'%20y='7'%20width='8'%20height='8'%20rx='1.5'%20fill='%235de9e9'/%3E%3Crect%20x='17'%20y='7'%20width='8'%20height='8'%20rx='1.5'%20fill='none'%20stroke='%23b9bec2'%20stroke-width='1.4'/%3E%3Crect%20x='7'%20y='17'%20width='8'%20height='8'%20rx='1.5'%20fill='none'%20stroke='%23b9bec2'%20stroke-width='1.4'/%3E%3Crect%20x='17'%20y='17'%20width='8'%20height='8'%20rx='1.5'%20fill='none'%20stroke='%23b9bec2'%20stroke-width='1.4'%20stroke-dasharray='2%202'/%3E%3C/svg%3E">
+  <script>
+    // 旧地址和大小写打错的地址自动跳到正确的位置（GitHub Pages 的路径区分大小写）
+    (function () {
+      var base = '/aidc-agile-demo/';
+      var path = location.pathname, rest = location.search + location.hash, to = '';
+      if (/^\/aidc-agile-demo\/ARKFORGE-demo\.zip$/i.test(path)) to = base + 'ArkForge/ARKFORGE-demo.zip';
+      var m = path.match(/^\/aidc-agile-demo\/(arkforge|smartcontrol)(\/.*)?$/i);
+      if (!to && m) {
+        var name = m[1].toLowerCase() === 'arkforge' ? 'ArkForge' : 'SmartControl';
+        if (m[1] !== name) to = base + name + (m[2] || '/');
+      }
+      if (to) location.replace(to + rest);
+    })();
+  </script>
+  <style>
+    :root { --void: #080a0c; --line-strong: #393e42; --ink: #f2f4f5; --ink-2: #b9bec2; --ink-3: #878d92; --accent: #5de9e9; --accent-strong: #70fafa; --on-accent: #02181a; }
+    * { box-sizing: border-box; margin: 0; }
+    html { background: var(--void); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; -webkit-font-smoothing: antialiased; }
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    main { max-width: 460px; }
+    .code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; letter-spacing: 0.14em; color: var(--ink-3); }
+    h1 { margin-top: 12px; font-size: 26px; line-height: 1.35; font-weight: 600; }
+    p.d { margin-top: 10px; font-size: 14px; line-height: 1.75; color: var(--ink-2); }
+    a { display: inline-flex; align-items: center; height: 40px; margin-top: 24px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 500; text-decoration: none; }
+    a:hover { background: var(--accent-strong); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="code">404</p>
+    <h1 id="title">页面不存在</h1>
+    <p class="d" id="desc">这个地址没有内容。演示已按产品线整理，请从演示首页进入。</p>
+    <a href="/aidc-agile-demo/">返回演示首页</a>
+  </main>
+</body>
+</html>
