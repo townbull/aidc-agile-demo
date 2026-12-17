@@ -69,7 +69,8 @@ export function IsoCabs({
   const k = Math.max(0, (w - padX * 2) / (span + D * DX + 0.1))
   const top = 8
   const base = top + (H + D * DY) * k
-  const showLabels = labels && w >= 360
+  // 柜列下方的分组名在窄图里会互相压住（中央智控柜只有 0.8 m 宽），460 像素以下不写
+  const showLabels = labels && w >= 460
   const height = Math.round(base + (showLabels ? 78 : 46) + (total > room + 0.001 ? 14 : 0))
   const P = (x: number, y: number, z: number): [number, number] => [padX + (x + y * DX) * k, base - (z + y * DY) * k]
   const pts = (...ps: [number, number, number][]) => ps.map(p => P(...p).map(n => n.toFixed(1)).join(',')).join(' ')
@@ -165,7 +166,7 @@ export function IsoCabs({
   return (
     <div ref={ref} className={className}>
       {w > 0 && (
-        <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img" aria-label={`柜体排布：${row.length} 台落地柜，总宽 ${total.toFixed(1)} 米，预留柜位 ${room.toFixed(1)} 米`}>
+        <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} style={{ display: 'block', maxWidth: '100%' }} role="img" aria-label={`柜体排布：${row.length} 台落地柜，总宽 ${total.toFixed(1)} 米，预留柜位 ${room.toFixed(1)} 米`}>
           <polygon points={pts([-0.1, -0.08, 0], [span + 0.1, -0.08, 0], [span + 0.1, D + 0.25, 0], [-0.1, D + 0.25, 0])} fill="oklch(0.18 0.007 240)" />
           <polygon points={pts([0, -0.04, 0], [room, -0.04, 0], [room, D + 0.12, 0], [0, D + 0.12, 0])} fill="none" stroke="oklch(0.52 0.01 240)" strokeDasharray="5 4" />
           {row.map(cabinet)}

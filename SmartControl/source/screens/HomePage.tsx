@@ -76,12 +76,12 @@ export default function HomePage() {
         <div className="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[680px] [mask-image:radial-gradient(ellipse_65%_60%_at_68%_32%,black,transparent)]" />
 
         <section className="relative mx-auto grid max-w-[1200px] items-center gap-12 px-5 pt-12 pb-14 sm:pt-16 lg:grid-cols-[1.06fr_1fr] lg:gap-14 lg:px-10 lg:pt-20">
-          <div className="rise">
+          <div className="rise min-w-0">
             <Label>高效机房群控 · 项目敏捷平台</Label>
-            <h1 className="mt-5 text-[40px] leading-[1.18] font-semibold tracking-[-0.03em] text-ink sm:text-6xl sm:leading-[1.1] sm:tracking-[-0.02em]">
-              点表不用数，
+            <h1 className="mt-5 text-[length:clamp(28px,8.6vw,34px)] leading-[1.2] font-semibold tracking-[-0.03em] text-ink sm:text-5xl sm:leading-[1.14] sm:tracking-[-0.02em] xl:text-[56px] xl:leading-[1.12]">
+              选型点位不用数，
               <br />
-              报价<span className="text-accent">心有数</span>
+              报价核算<span className="text-accent">「智」有数</span>
             </h1>
             <p className="mt-5 max-w-[34em] text-base leading-relaxed text-pretty text-ink-2">
               上传暖通图纸和招标文件，AI 拆点表、选柜体、询价定价，你只拍板两次，最快一个工作日拿到保利价。没有图纸？点「试试」，用样例走一遍。
@@ -161,7 +161,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative">
+          <div className="relative min-w-0">
             <div className="pointer-events-none absolute -inset-8 bg-[radial-gradient(55%_50%_at_50%_45%,oklch(0.86_0.12_195/0.08),transparent)]" />
             <SampleCase
               project={{ id: done.id, name: done.name }}
