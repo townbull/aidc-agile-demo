@@ -262,7 +262,7 @@ export default function HomePage() {
               </div>
               <p className="mt-2 text-sm text-ink">按对象、属性、链接、动作组织智控产品：产品线、柜体、清单模板、HICS 产品、选型规则和报价区间</p>
               <p className="num mt-1 text-xs text-ink-3">
-                {ONTO_TYPES.length} 个对象类型（{ONTO_SUBTYPES.length} 个产品子类型）· {ONTO_ACTIONS.length} 个动作 · {ONTO_COUNTS.objects} 个对象 · 双击展开或收起
+                {ONTO_TYPES.length} 个对象类型（{ONTO_SUBTYPES.length} 个产品子类型）· {ONTO_ACTIONS.length} 个动作 · {ONTO_COUNTS.objects} 个对象 · 双击展开或收起 · 含本体结构编辑器
               </p>
             </Link>
           </div>

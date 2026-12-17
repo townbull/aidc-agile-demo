@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Crosshair, Expand, LocateFixed, Minus, Play, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Crosshair, Expand, LocateFixed, Minus, PencilRuler, Play, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { TopNav } from '../components/Nav'
 import { OntologyCanvas, type CanvasApi, type Pick as CanvasPick } from '../components/OntologyCanvas'
 import { Label, cn } from '../components/ui'
@@ -222,6 +223,15 @@ function QuoteSummary({ q, onGo }: { q: number; onGo: (i: number) => void }) {
   )
 }
 
+/** 到结构编辑器里改这个类型或动作。 */
+function EditLink({ to }: { to: string }) {
+  return (
+    <Link to={to} className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-ink-3 transition-colors hover:bg-hover hover:text-accent">
+      <PencilRuler className="size-3.5" /> 在结构编辑器中编辑
+    </Link>
+  )
+}
+
 function TypeInspector({ n, act, onGo }: { n: ONode; act: Act; onGo: (i: number) => void }) {
   const t = TYPE_BY_KEY[n.key]
   const top = t.parent || t.key
@@ -231,7 +241,10 @@ function TypeInspector({ n, act, onGo }: { n: ONode; act: Act; onGo: (i: number)
     <div className="space-y-5">
       <NodeHeader n={n} act={act} kindLabel={t.parent ? `产品子类型 · ${t.basic || 'Excel 条目'}` : `对象类型 · ${t.domain}`} />
       <p className="text-xs leading-relaxed text-ink-2">{t.desc}</p>
-      <div className="num text-xs text-ink-3">共 {t.count} 个对象</div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="num text-xs text-ink-3">共 {t.count} 个对象</span>
+        <EditLink to={`/ontology/schema?type=${encodeURIComponent(t.key)}`} />
+      </div>
       {t.quote >= 0 && <QuoteSummary q={obj(t.quote)} onGo={onGo} />}
       <Section title={`属性 · ${t.props.length + (t.parent ? (TYPE_BY_KEY.Product?.props.length ?? 0) : 0)}`}>
         <table className="w-full text-xs">
@@ -290,6 +303,7 @@ function ActionInspector({ n, act, onGo }: { n: ONode; act: Act; onGo: (i: numbe
     <div className="space-y-5">
       <NodeHeader n={n} act={act} kindLabel="动作类型" />
       <p className="text-xs leading-relaxed text-ink-2">{a.desc}</p>
+      <EditLink to={`/ontology/schema?action=${encodeURIComponent(a.key)}`} />
       {a.runnable === 'cabinet-match' && <CabinetMatchRunner onGo={onGo} />}
       <Section title={`输入参数 · ${a.params.length}`}>
         <table className="w-full text-xs">
@@ -644,6 +658,16 @@ export default function OntologyPage() {
   const [q, setQ] = useState('')
   const [sheet, setSheet] = useState(false)
   const api = useRef<CanvasApi>(null)
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    // 从结构编辑器「在图谱中查看」跳过来：#/ontology?type=<类型键>
+    const k = params.get('type')
+    if (!k || nodeOfType(k) === undefined) return
+    show(typeView(k))
+    setPick({ kind: 'node', i: nodeOfType(k) })
+    setParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params])
   const hits = useMemo(() => search(q), [q])
   const idSet = useMemo(() => new Set(cv.ids), [cv.ids])
   const edgeCount = useMemo(() => edgesAmong(idSet).length, [idSet])
@@ -790,6 +814,14 @@ export default function OntologyPage() {
               <br />
               对象 {COUNTS.objects} · 链接 {COUNTS.links} · 价格日期 {META.价格日期}
             </p>
+            <Link to="/ontology/schema" className="mt-3 flex items-center gap-2 rounded-md border border-line-strong px-2.5 py-2 text-xs text-ink-2 transition-colors hover:border-accent/50 hover:text-ink">
+              <PencilRuler className="size-3.5 text-accent" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-ink">本体结构编辑器</span>
+                <span className="block text-[11px] text-ink-3">查看、检索、编辑结构，检查冲突，发布版本</span>
+              </span>
+              <ArrowRight className="size-3.5 text-ink-3" />
+            </Link>
           </div>
           {searchBox}
           <Section title="常用视图">
@@ -866,6 +898,9 @@ export default function OntologyPage() {
           <div className="border-b border-line px-4 py-2.5 lg:px-5">
             <div className="flex items-center gap-2 lg:hidden">
               <div className="min-w-0 flex-1">{searchBox}</div>
+              <Link to="/ontology/schema" aria-label="本体结构编辑器" className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2.5 text-xs text-ink-2 hover:text-ink">
+                <PencilRuler className="size-3.5 text-accent" /> 结构
+              </Link>
             </div>
             <div className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 lg:hidden">
               {views.map(v => (

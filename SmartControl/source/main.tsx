@@ -6,6 +6,7 @@ import HomePage from './screens/HomePage'
 import ProjectsPage from './screens/ProjectsPage'
 import ProjectPage from './screens/ProjectPage'
 import OntologyPage from './screens/OntologyPage'
+import SchemaPage from './screens/SchemaPage'
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
       <Route path="/projects" element={<ProjectsPage />} />
       <Route path="/p/:id" element={<ProjectPage />} />
       <Route path="/ontology" element={<OntologyPage />} />
+      <Route path="/ontology/schema" element={<SchemaPage />} />
       {/* 旧地址 #/kg（产品知识图谱）转到产品认知本体 */}
       <Route path="/kg" element={<Navigate to="/ontology" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
